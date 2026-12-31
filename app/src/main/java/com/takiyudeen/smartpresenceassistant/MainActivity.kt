@@ -61,7 +61,15 @@ class MainActivity : ComponentActivity() {
                         intent.getBooleanExtra(EXTRA_OPEN_ACTIVITY_REPORT, false) -> "Activity"
                         intent.getBooleanExtra(EXTRA_OPEN_TASKS, false) -> "Tasks"
                         else -> "Home"
-                    }) { TaskReminderManager.sync(this@MainActivity, emptyList()); kotlinx.coroutines.MainScope().launch { AuthRepository.signOut(); loggedIn = false } }
+                    }) {
+                        TaskReminderManager.sync(this@MainActivity, emptyList())
+                        DailyProductivityManager.cancelScheduledAlarms(this@MainActivity)
+                        ScheduleAlarmManager.cancelForSignOut(this@MainActivity)
+                        kotlinx.coroutines.MainScope().launch {
+                            AuthRepository.signOut()
+                            loggedIn = false
+                        }
+                    }
                     else -> AuthScreen { loggedIn = true }
                 }
             }
@@ -391,7 +399,7 @@ private fun ActivityScreen(mod: Modifier) {
                 Spacer(Modifier.width(6.dp))
                 Text("Refresh reports")
             }
-            OutlinedButton(onClick = { context.getSharedPreferences("presence_local_store",0).edit().remove("history").apply(); rows = emptyList() }, modifier = Modifier.weight(1f)) {
+            OutlinedButton(onClick = { PresenceLocalStore.clearHistory(context); rows = emptyList() }, modifier = Modifier.weight(1f)) {
                 Text("Clear history")
             }
         }
