@@ -1,5 +1,9 @@
 package com.takiyudeen.smartpresenceassistant
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -13,26 +17,56 @@ class PresenceAlarmReceiver : BroadcastReceiver() {
 }
 
 object PresenceNotifications {
+    private const val CHANNEL_ID = "presence_updates"
+    private const val CHANNEL_NAME = "Call and presence reports"
+
     fun show(context: Context, title: String, message: String) {
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
-        if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(
-                android.app.NotificationChannel(
-                    "presence", "Presence updates",
-                    android.app.NotificationManager.IMPORTANCE_DEFAULT
-                )
-            )
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                CHANNEL_NAME,
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Call-screening events and Smart Presence updates"
+                enableVibration(true)
+                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+            }
+            manager.createNotificationChannel(channel)
         }
-        val notification = if (Build.VERSION.SDK_INT >= 26) {
-            android.app.Notification.Builder(context, "presence")
+
+        // Keep sensitive caller details inside the app rather than on the lock screen.
+        val openReport = Intent(context, MainActivity::class.java).apply {
+            putExtra(MainActivity.EXTRA_OPEN_ACTIVITY_REPORT, true)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            4101,
+            openReport,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(context, CHANNEL_ID)
         } else {
             @Suppress("DEPRECATION")
-            android.app.Notification.Builder(context)
+            Notification.Builder(context)
         }
-        manager.notify(
-            (System.currentTimeMillis() % Int.MAX_VALUE).toInt(),
-            notification.setSmallIcon(android.R.drawable.ic_dialog_info)
-                .setContentTitle(title).setContentText(message).build()
-        )
+
+        val notification = builder
+            .setSmallIcon(android.R.drawable.ic_menu_call)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setStyle(Notification.BigTextStyle().bigText(message))
+            .setCategory(Notification.CATEGORY_CALL)
+            .setPriority(Notification.PRIORITY_DEFAULT)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        manager.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification)
     }
 }
