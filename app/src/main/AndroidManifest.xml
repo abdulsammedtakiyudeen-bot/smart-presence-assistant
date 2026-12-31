@@ -31,8 +31,13 @@
             </intent-filter>
         </service>
         <receiver android:name=".PresenceAlarmReceiver" android:exported="false"/>
+        <receiver android:name=".DailyProductivityReceiver" android:exported="false"/>
         <receiver android:name=".BootRescheduleReceiver" android:enabled="true" android:exported="true">
-            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+            </intent-filter>
         </receiver>
     </application>
 </manifest>
