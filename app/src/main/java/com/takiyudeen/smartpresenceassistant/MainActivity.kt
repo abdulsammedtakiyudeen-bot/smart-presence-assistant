@@ -91,6 +91,15 @@ fun DashboardScreen(onSignOut: () -> Unit) {
         "Meeting" to "You're in a meeting and may not respond.",
         "Rest" to "You're taking a break."
     )
+    if (showProfile) {
+    ProfileScreen(
+        onBack = {
+            showProfile = false
+            selectedTab = "Home"
+        }
+    )
+    return
+    }
     MaterialTheme(colorScheme = darkColorScheme(primary = Mint, background = Navy, surface = Panel, onPrimary = Navy, onBackground = Color.White, onSurface = Color.White)) {
         Scaffold(containerColor = Navy, bottomBar = {
             NavigationBar(containerColor = Panel) {
