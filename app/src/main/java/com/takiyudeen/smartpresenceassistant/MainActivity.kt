@@ -362,11 +362,7 @@ var returnAt by remember {
                                             minute
                                         )
 
-                                        val formatted =
-                                            SimpleDateFormat(
-                                                "yyyy-MM-dd HH:mm",
-                                                Locale.getDefault()
-                                            ).format(calendar.time)
+                                        val formatted = calendar.time.toInstant().toString()
 
                                         returnAt = formatted
                                     },
