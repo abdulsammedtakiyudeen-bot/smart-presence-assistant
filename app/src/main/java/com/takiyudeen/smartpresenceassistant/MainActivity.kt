@@ -246,7 +246,7 @@ private fun ProfileScreen(mod: Modifier, onOpenSettings: () -> Unit, onSignOut: 
         }.onFailure { message = it.message ?: "Profile unavailable" }
     }
     LazyColumn(mod.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
-        item { Text("Profile", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold); Text("Your account and personal details", color = Muted) }
+        item { Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Profile", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold); Text("Your account and personal details", color = Muted) }; IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, contentDescription = "Open settings", tint = Mint) } } }
         item { CardBox {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (!profile?.avatarUrl.isNullOrBlank()) AsyncImage(model = profile?.avatarUrl, contentDescription = "Your profile photo", modifier = Modifier.size(86.dp).clip(RoundedCornerShape(43.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
@@ -263,7 +263,6 @@ private fun ProfileScreen(mod: Modifier, onOpenSettings: () -> Unit, onSignOut: 
             Button(enabled = !busy, onClick = { scope.launch { busy = true; runCatching { AuthRepository.updateMyProfile(name, phone, profession, bio); AuthRepository.loadMyProfile() }.onSuccess { profile = it; message = "Profile saved." }.onFailure { message = it.message ?: "Could not save profile." }; busy = false } }, modifier = Modifier.fillMaxWidth()) { Text("Save profile") }
             if (message.isNotBlank()) Text(message, color = Mint, fontSize = 12.sp)
         } }
-        item { CardBox { Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Settings, null, tint = Mint); Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text("Settings", color = Color.White, fontWeight = FontWeight.Bold); Text("Preferences, permissions, security and app information", color = Muted, fontSize = 12.sp) }; Icon(Icons.Default.ChevronRight, null, tint = Muted) }; Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) { Text("Open settings") } } }
         item { CardBox { Text("Premium", color = Mint, fontWeight = FontWeight.Bold); Text("Planned membership: $1.50/month or $18/year, with a 3-day trial for eligible new accounts.", color = Color.White); Text("Purchases are not enabled until secure checkout and server-side entitlement verification are connected.", color = Muted) } }
         item { OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) { Text("Sign out") } }
     }
