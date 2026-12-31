@@ -119,6 +119,7 @@ fun SmartTaskManagerScreen(
     var showAdd by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf("Today") }
     var recoveryTask by remember { mutableStateOf<SmartTask?>(null) }
+    var editingTask by remember { mutableStateOf<SmartTask?>(null) }
     var info by remember { mutableStateOf("") }
     val activeTasks = tasks.count { !it.completed }
     val freeLimitReached = !isPremium && activeTasks >= 3
@@ -344,6 +345,7 @@ fun SmartTaskManagerScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (!task.completed) OutlinedButton(onClick = { onStartFocus(task) }) { Icon(Icons.Default.Timer, null); Spacer(Modifier.width(4.dp)); Text("Focus on this") }
                             if (!task.completed && due != null && due < now) OutlinedButton(onClick = { recoveryTask = task }) { Icon(Icons.Default.Replay, null); Spacer(Modifier.width(4.dp)); Text("Reschedule") }
+                            TextButton(onClick = { editingTask = task }) { Text("Edit", color = TaskMint) }
                             TextButton(onClick = { update(tasks.filterNot { it.id == task.id }) }) { Text("Delete", color = TaskMuted) }
                         }
                     }
@@ -377,6 +379,73 @@ fun SmartTaskManagerScreen(
             }
         }
         if (info.isNotBlank()) item { Text(info, color = TaskMint, fontSize = 12.sp) }
+    }
+
+    editingTask?.let { task ->
+        var title by remember(task.id) { mutableStateOf(task.title) }
+        var details by remember(task.id) { mutableStateOf(task.details) }
+        var category by remember(task.id) { mutableStateOf(task.category) }
+        var dueAt by remember(task.id) { mutableStateOf(task.dueLabel.toLongOrNull()) }
+        var reminder by remember(task.id) { mutableStateOf(task.reminder) }
+        var priority by remember(task.id) { mutableStateOf(task.priority) }
+        var estimate by remember(task.id) { mutableStateOf(task.estimateMinutes.toString()) }
+        var repeat by remember(task.id) { mutableStateOf(task.repeat) }
+        AlertDialog(
+            onDismissRequest = { editingTask = null },
+            title = { Text("Edit task") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(title, { title = it }, label = { Text("Task name") }, singleLine = true)
+                    OutlinedTextField(details, { details = it }, label = { Text("Notes") })
+                    OutlinedTextField(category, { category = it }, label = { Text("Category") }, singleLine = true)
+                    OutlinedButton(onClick = {
+                        val initial = Calendar.getInstance().apply { timeInMillis = dueAt ?: System.currentTimeMillis() }
+                        DatePickerDialog(context, { _, year, month, day ->
+                            val selected = Calendar.getInstance().apply {
+                                timeInMillis = dueAt ?: System.currentTimeMillis()
+                                set(Calendar.YEAR, year); set(Calendar.MONTH, month); set(Calendar.DAY_OF_MONTH, day)
+                            }
+                            TimePickerDialog(context, { _, hour, minute ->
+                                selected.set(Calendar.HOUR_OF_DAY, hour); selected.set(Calendar.MINUTE, minute)
+                                selected.set(Calendar.SECOND, 0); selected.set(Calendar.MILLISECOND, 0)
+                                dueAt = selected.timeInMillis
+                            }, selected.get(Calendar.HOUR_OF_DAY), selected.get(Calendar.MINUTE), false).show()
+                        }, initial.get(Calendar.YEAR), initial.get(Calendar.MONTH), initial.get(Calendar.DAY_OF_MONTH)).show()
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text(dueAt?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) } ?: "Choose date and time")
+                    }
+                    Text("Reminder", color = TaskMuted, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("At task time", "5 minutes before", "15 minutes before", "30 minutes before", "60 minutes before").forEach { option ->
+                            FilterChip(selected = reminder == option, onClick = { reminder = option }, label = { Text(option.substringBefore(" minutes").replace("At task time", "At time")) })
+                        }
+                    }
+                    OutlinedTextField(priority, { priority = it }, label = { Text("Priority") }, singleLine = true)
+                    OutlinedTextField(estimate, { estimate = it.filter(Char::isDigit).take(4) }, label = { Text("Estimated minutes") }, singleLine = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("Never", "Daily", "Weekly", "Monthly").forEach { option ->
+                            FilterChip(selected = repeat == option, onClick = { repeat = option }, label = { Text(option) })
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (title.isNotBlank()) {
+                        update(tasks.map { current ->
+                            if (current.id == task.id) current.copy(
+                                title = title.trim(), details = details.trim(), category = category.trim(),
+                                dueLabel = dueAt?.toString().orEmpty(), reminder = reminder,
+                                priority = priority.trim(), estimateMinutes = estimate.toIntOrNull() ?: 30,
+                                repeat = repeat
+                            ) else current
+                        })
+                        editingTask = null
+                    }
+                }) { Text("Save changes") }
+            },
+            dismissButton = { TextButton(onClick = { editingTask = null }) { Text("Cancel") } }
+        )
     }
 
     recoveryTask?.let { task ->
