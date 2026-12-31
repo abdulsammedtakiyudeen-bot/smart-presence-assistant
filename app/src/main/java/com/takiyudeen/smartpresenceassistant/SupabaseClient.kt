@@ -1,4 +1,3 @@
-
 package com.takiyudeen.smartpresenceassistant
 
 import io.github.jan.supabase.createSupabaseClient
@@ -10,7 +9,10 @@ object SupabaseClient {
         supabaseUrl = BuildConfig.SUPABASE_URL,
         supabaseKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
     ) {
-        install(Auth)
+        install(Auth) {
+            scheme = "smartpresence"
+            host = "auth-callback"
+        }
         install(Postgrest)
     }
 }
