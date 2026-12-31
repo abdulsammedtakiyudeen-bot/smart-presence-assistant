@@ -201,6 +201,21 @@ fun SmartTaskManagerScreen(
                 }
             }
             item {
+                val nowForWorkload = System.currentTimeMillis()
+                val todayStart = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+                val tomorrowStart = todayStart + 24L * 60L * 60L * 1000L
+                val dueToday = tasks.filter { !it.completed && (it.dueLabel.toLongOrNull()?.let { due -> due >= todayStart && due < tomorrowStart } == true) }
+                val minutesPlanned = dueToday.sumOf { it.estimateMinutes.coerceAtLeast(0) }
+                val overdueCount = tasks.count { !it.completed && (it.dueLabel.toLongOrNull()?.let { due -> due < nowForWorkload } == true) }
+                Surface(color = TaskPanel, shape = RoundedCornerShape(13.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("Today’s workload", color = TaskMint, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("${dueToday.size} scheduled tasks · ${minutesPlanned / 60}h ${minutesPlanned % 60}m estimated", color = Color.White, fontSize = 13.sp)
+                        Text(if (overdueCount == 0) "No overdue tasks." else "$overdueCount task(s) need attention from an earlier deadline.", color = TaskMuted, fontSize = 12.sp)
+                    }
+                }
+            }
+            item {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("Today", "Upcoming").forEach { label ->
