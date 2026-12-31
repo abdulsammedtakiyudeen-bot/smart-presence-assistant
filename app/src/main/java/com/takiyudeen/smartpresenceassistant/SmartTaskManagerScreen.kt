@@ -132,6 +132,7 @@ fun SmartTaskManagerScreen(
     var filter by remember { mutableStateOf("Today") }
     var recoveryTask by remember { mutableStateOf<SmartTask?>(null) }
     var editingTask by remember { mutableStateOf<SmartTask?>(null) }
+    var deletingTask by remember { mutableStateOf<SmartTask?>(null) }
     var info by remember { mutableStateOf("") }
     var clockNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val activeTasks = tasks.count { !it.completed }
@@ -369,7 +370,7 @@ fun SmartTaskManagerScreen(
                             if (!task.completed) OutlinedButton(onClick = { onStartFocus(task) }) { Icon(Icons.Default.Timer, null); Spacer(Modifier.width(4.dp)); Text("Focus on this") }
                             if (!task.completed && due != null && due < now) OutlinedButton(onClick = { recoveryTask = task }) { Icon(Icons.Default.Replay, null); Spacer(Modifier.width(4.dp)); Text("Reschedule") }
                             TextButton(onClick = { editingTask = task }) { Text("Edit", color = TaskMint) }
-                            TextButton(onClick = { update(tasks.filterNot { it.id == task.id }) }) { Text("Delete", color = TaskMuted) }
+                            TextButton(onClick = { deletingTask = task }) { Text("Delete", color = TaskMuted) }
                         }
                     }
                 }
@@ -402,6 +403,21 @@ fun SmartTaskManagerScreen(
             }
         }
         if (info.isNotBlank()) item { Text(info, color = TaskMint, fontSize = 12.sp) }
+    }
+
+    deletingTask?.let { task ->
+        AlertDialog(
+            onDismissRequest = { deletingTask = null },
+            title = { Text("Delete task?") },
+            text = { Text("“${task.title}” will be removed from this device. Its pending reminders will also be cancelled.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    update(tasks.filterNot { it.id == task.id })
+                    deletingTask = null
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { deletingTask = null }) { Text("Keep task") } }
+        )
     }
 
     editingTask?.let { task ->
