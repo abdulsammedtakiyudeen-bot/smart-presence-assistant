@@ -32,28 +32,48 @@ class MainActivity : ComponentActivity() {
         SupabaseClient.client.handleDeeplinks(intent)
 
         setContent {
-            var authenticated by remember {
-                mutableStateOf(AuthRepository.isLoggedIn())
-            }
+    var passwordRecovery by remember {
+        mutableStateOf(
+            intent.data?.getQueryParameter("type") == "recovery" ||
+            intent.data?.fragment?.contains("type=recovery") == true
+        )
+    }
 
-            val scope = rememberCoroutineScope()
+    var authenticated by remember {
+        mutableStateOf(AuthRepository.isLoggedIn())
+    }
 
-if (authenticated) {
-    DashboardScreen(
-        onSignOut = {
-            scope.launch {
-                AuthRepository.signOut()
-                authenticated = false
-            }
+    val scope = rememberCoroutineScope()
+
+    when {
+        passwordRecovery -> {
+            ResetPasswordScreen(
+                onCompleted = {
+                    passwordRecovery = false
+                    authenticated = true
+                }
+            )
         }
-    )
-            } else {
-                AuthScreen(
-                    onAuthenticated = {
-                        authenticated = true
+
+        authenticated -> {
+            DashboardScreen(
+                onSignOut = {
+                    scope.launch {
+                        AuthRepository.signOut()
+                        authenticated = false
                     }
-                )
-            }
+                }
+            )
+        }
+
+        else -> {
+            AuthScreen(
+                onAuthenticated = {
+                    authenticated = true
+                }
+            )
+        }
+    }
         }
     }
 }
