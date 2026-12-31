@@ -305,26 +305,32 @@ fun SmartTaskManagerScreen(
                         }
                         if (task.details.isNotBlank()) Text(task.details, color = TaskMuted, fontSize = 12.sp)
                         if (task.subtasks.isNotEmpty()) {
-                            Text("Task breakdown · ${task.subtasks.size} steps", color = TaskMint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            task.subtasks.forEach { step ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Checkbox(
-                                        checked = step.completed,
-                                        onCheckedChange = { checked ->
-                                            update(tasks.map { current ->
-                                                if (current.id == task.id) current.copy(
-                                                    subtasks = current.subtasks.map { existing ->
-                                                        if (existing.id == step.id) existing.copy(completed = checked) else existing
-                                                    }
-                                                ) else current
-                                            })
-                                        }
-                                    )
-                                    Text(step.title, color = if (step.completed) TaskMuted else Color.White, fontSize = 12.sp,
-                                        textDecoration = if (step.completed) androidx.compose.ui.text.style.TextDecoration.LineThrough else null)
+                            if (isPremium) {
+                                Text("Task breakdown · ${task.subtasks.size} steps", color = TaskMint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                task.subtasks.forEach { step ->
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Checkbox(
+                                            checked = step.completed,
+                                            onCheckedChange = { checked ->
+                                                update(tasks.map { current ->
+                                                    if (current.id == task.id) current.copy(
+                                                        subtasks = current.subtasks.map { existing ->
+                                                            if (existing.id == step.id) existing.copy(completed = checked) else existing
+                                                        }
+                                                    ) else current
+                                                })
+                                            }
+                                        )
+                                        Text(step.title, color = if (step.completed) TaskMuted else Color.White, fontSize = 12.sp,
+                                            textDecoration = if (step.completed) androidx.compose.ui.text.style.TextDecoration.LineThrough else null)
+                                    }
+                                }
+                                Text("${task.subtasks.count { it.completed }} of ${task.subtasks.size} steps completed", color = TaskMuted, fontSize = 11.sp)
+                            } else {
+                                Surface(color = TaskNavy, shape = RoundedCornerShape(9.dp), modifier = Modifier.fillMaxWidth().clickable { onOpenPremium() }) {
+                                    Text("Task breakdown · Premium feature · View plans", color = TaskMint, modifier = Modifier.padding(10.dp), fontSize = 11.sp)
                                 }
                             }
-                            Text("${task.subtasks.count { it.completed }} of ${task.subtasks.size} steps completed", color = TaskMuted, fontSize = 11.sp)
                         }
                         val due = dueTime(task)
                         val dueDescription = when {
