@@ -382,6 +382,29 @@ var returnAt by remember {
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Choose return date and time")
+                            Spacer(Modifier.height(12.dp))
+
+Button(
+    onClick = {
+        scope.launch {
+            try {
+                AvailabilityRepository.saveAvailability(
+                    mode = selectedMode,
+                    customMessage = customMessage,
+                    returnAt = returnAt
+                )
+                availabilityError = ""
+            } catch (e: Exception) {
+                availabilityError = e.message
+                    ?: "Unable to save return time."
+            }
+        }
+    },
+    modifier = Modifier.fillMaxWidth(),
+    enabled = returnAt != null
+) {
+    Text("Save Return Time")
+}
                         }
                     }
                 }
