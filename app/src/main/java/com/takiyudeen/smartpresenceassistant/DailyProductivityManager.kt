@@ -23,6 +23,7 @@ object DailyProductivityManager {
     private const val FOCUS_PREVIOUS = "focus_previous_mode"
     private const val FOCUS_MODE = "focus_mode"
     private const val FOCUS_MINUTES = "focus_minutes"
+    private const val FOCUS_SOUND_ENABLED = "focus_sound_enabled"
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
 
@@ -102,12 +103,19 @@ object DailyProductivityManager {
     fun focusMode(context: Context): String = prefs(context).getString(FOCUS_MODE, "Study") ?: "Study"
     fun focusMinutes(context: Context): Int = prefs(context).getInt(FOCUS_MINUTES, 25)
 
+    fun focusSoundEnabled(context: Context): Boolean = prefs(context).getBoolean(FOCUS_SOUND_ENABLED, true)
+
+    fun setFocusSoundEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(FOCUS_SOUND_ENABLED, enabled).apply()
+    }
+
     fun finishFocus(context: Context) {
         val endAt = focusEndAt(context)
         if (endAt == 0L || endAt > System.currentTimeMillis()) return
         val previous = previousMode(context)
         val minutes = focusMinutes(context)
         stopFocus(context)
+        if (focusSoundEnabled(context)) FocusTimerSound.playCompletion()
         CallAssistantStore.setActiveMode(context, previous)
         CoroutineScope(Dispatchers.IO).launch {
             runCatching { AvailabilityRepository.saveAvailability(previous, "", null) }
