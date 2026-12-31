@@ -103,12 +103,18 @@ fun SmartTaskManagerScreen(
     var audienceChosen by remember { mutableStateOf(SmartTaskStore.hasAudience(context)) }
     var tasks by remember { mutableStateOf(SmartTaskStore.load(context)) }
     var showAdd by remember { mutableStateOf(false) }
-    var filter by remember { mutableStateOf("Today & upcoming") }
+    var filter by remember { mutableStateOf("Today") }
+    var recoveryTask by remember { mutableStateOf<SmartTask?>(null) }
     var info by remember { mutableStateOf("") }
     val activeTasks = tasks.count { !it.completed }
     val freeLimitReached = !isPremium && activeTasks >= 3
 
-    LaunchedEffect(Unit) {\n        // Re-arm saved reminders whenever the task screen is opened.\n        TaskReminderManager.sync(context, tasks)\n    }\n\n    fun update(next: List<SmartTask>) {
+    LaunchedEffect(Unit) {
+        // Re-arm saved reminders whenever the task screen is opened.
+        TaskReminderManager.sync(context, tasks)
+    }
+
+    fun update(next: List<SmartTask>) {
         tasks = next
         SmartTaskStore.save(context, next)
         TaskReminderManager.sync(context, next)
@@ -175,8 +181,8 @@ fun SmartTaskManagerScreen(
                 }
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Today & upcoming", "Completed").forEach { label ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Today", "Upcoming", "Overdue", "Completed").forEach { label ->
                         FilterChip(selected = filter == label, onClick = { filter = label }, label = { Text(label) })
                     }
                 }
@@ -199,8 +205,27 @@ fun SmartTaskManagerScreen(
                     }
                 }
             }
-            val visible = if (filter == "Completed") tasks.filter { it.completed } else tasks.filter { !it.completed }
-            if (visible.isEmpty()) item { Text("Nothing here yet. Add a task to start planning.", color = TaskMuted) }
+            val startOfToday = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            val startOfTomorrow = startOfToday + 24L * 60L * 60L * 1000L
+            val now = System.currentTimeMillis()
+            fun dueTime(task: SmartTask): Long? = task.dueLabel.toLongOrNull()
+            fun belongsInFilter(task: SmartTask): Boolean {
+                if (filter == "Completed") return task.completed
+                if (task.completed) return false
+                val due = dueTime(task)
+                return when (filter) {
+                    "Today" -> due != null && due >= startOfToday && due < startOfTomorrow
+                    "Overdue" -> due != null && due < now
+                    "Upcoming" -> due == null || due >= startOfTomorrow
+                    else -> true
+                }
+            }
+            val visible = tasks.filter(::belongsInFilter).sortedBy { dueTime(it) ?: Long.MAX_VALUE }
+            if (visible.isEmpty()) item {
+                Text(when (filter) { "Today" -> "No tasks scheduled for today."; "Upcoming" -> "No upcoming tasks yet."; "Overdue" -> "You are all caught up. No overdue tasks."; else -> "No completed tasks yet." }, color = TaskMuted)
+            }
             items(visible, key = { it.id }) { task ->
                 Surface(color = TaskPanel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -214,10 +239,14 @@ fun SmartTaskManagerScreen(
                             })
                         }
                         if (task.details.isNotBlank()) Text(task.details, color = TaskMuted, fontSize = 12.sp)
-                        Text("When: ${task.dueLabel.toLongOrNull()?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) } ?: "Not set"} · Reminder: ${task.reminder.ifBlank { "None" }}", color = TaskMuted, fontSize = 12.sp)
+                        val due = dueTime(task)
+                        val dueDescription = when { due == null -> "No deadline set"; due < now -> "Overdue by " + android.text.format.DateUtils.getRelativeTimeSpanString(due, now, android.text.format.DateUtils.MINUTE_IN_MILLIS); else -> "Due " + android.text.format.DateUtils.getRelativeTimeSpanString(due, now, android.text.format.DateUtils.MINUTE_IN_MILLIS) }
+                        Text("When: ${due?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) } ?: "Not set"} · Reminder: ${task.reminder.ifBlank { "None" }}", color = TaskMuted, fontSize = 12.sp)
+                        Text(dueDescription, color = if (due != null && due < now && !task.completed) Color(0xFFFFB36B) else TaskMint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         Text("Estimated time: ${task.estimateMinutes} min · Repeat: ${task.repeat}", color = TaskMuted, fontSize = 12.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { onStartFocus(task.title) }) { Icon(Icons.Default.Timer, null); Spacer(Modifier.width(4.dp)); Text("Focus on this") }
+                            if (!task.completed) OutlinedButton(onClick = { onStartFocus(task.title) }) { Icon(Icons.Default.Timer, null); Spacer(Modifier.width(4.dp)); Text("Focus on this") }
+                            if (!task.completed && due != null && due < now) OutlinedButton(onClick = { recoveryTask = task }) { Icon(Icons.Default.EventRepeat, null); Spacer(Modifier.width(4.dp)); Text("Reschedule") }
                             TextButton(onClick = { update(tasks.filterNot { it.id == task.id }) }) { Text("Delete", color = TaskMuted) }
                         }
                     }
@@ -251,6 +280,30 @@ fun SmartTaskManagerScreen(
             }
         }
         if (info.isNotBlank()) item { Text(info, color = TaskMint, fontSize = 12.sp) }
+    }
+
+    recoveryTask?.let { task ->
+        AlertDialog(
+            onDismissRequest = { recoveryTask = null },
+            title = { Text("Recover missed task") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Choose a new date and time for “${task.title}”. The existing task will be moved, not duplicated.")
+                    OutlinedButton(onClick = {
+                        val initial = Calendar.getInstance().apply { timeInMillis = System.currentTimeMillis() + 60L * 60L * 1000L }
+                        DatePickerDialog(context, { _, year, month, day ->
+                            val selected = Calendar.getInstance().apply { timeInMillis = initial.timeInMillis; set(Calendar.YEAR, year); set(Calendar.MONTH, month); set(Calendar.DAY_OF_MONTH, day) }
+                            TimePickerDialog(context, { _, hour, minute ->
+                                selected.set(Calendar.HOUR_OF_DAY, hour); selected.set(Calendar.MINUTE, minute); selected.set(Calendar.SECOND, 0); selected.set(Calendar.MILLISECOND, 0)
+                                update(tasks.map { if (it.id == task.id) it.copy(dueLabel = selected.timeInMillis.toString()) else it })
+                                recoveryTask = null; filter = "Upcoming"
+                            }, selected.get(Calendar.HOUR_OF_DAY), selected.get(Calendar.MINUTE), false).show()
+                        }, initial.get(Calendar.YEAR), initial.get(Calendar.MONTH), initial.get(Calendar.DAY_OF_MONTH)).show()
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Choose new date and time") }
+                }
+            },
+            confirmButton = { TextButton(onClick = { recoveryTask = null }) { Text("Close") } }
+        )
     }
 
     if (showAdd) {
