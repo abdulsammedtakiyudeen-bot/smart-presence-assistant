@@ -67,7 +67,7 @@ private fun PresenceApp(onSignOut: () -> Unit) {
     LaunchedEffect(Unit) { runCatching { AvailabilityRepository.loadMyAvailability() }.onSuccess { mode = it.mode; CallAssistantStore.setActiveMode(context, it.mode); custom = it.customMessage.orEmpty(); returnAt = it.returnAt }.onFailure { error = it.message ?: "Could not load your presence." } }
     Scaffold(containerColor = Navy, bottomBar = {
         NavigationBar(containerColor = Panel) {
-            listOf("Home" to Icons.Default.Home, "Schedule" to Icons.Default.CalendarMonth, "Activity" to Icons.Default.History, "Settings" to Icons.Default.Settings).forEach { (label, icon) ->
+            listOf("Home" to Icons.Default.Home, "Schedule" to Icons.Default.CalendarMonth, "Activity" to Icons.Default.History, "Profile" to Icons.Default.Person).forEach { (label, icon) ->
                 NavigationBarItem(selected = tab == label, onClick = { tab = label }, icon = { Icon(icon, null) }, label = { Text(label) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Mint, selectedTextColor = Mint, indicatorColor = Navy, unselectedIconColor = Muted, unselectedTextColor = Muted))
             }
         }
@@ -76,6 +76,7 @@ private fun PresenceApp(onSignOut: () -> Unit) {
             "Home" -> HomeScreen(Modifier.padding(pad), mode, { new -> mode = new; CallAssistantStore.setActiveMode(context, new); scope.launch { runCatching { AvailabilityRepository.saveAvailability(new, custom, returnAt) }.onFailure { error = it.message ?: "Save failed" }; PresenceLocalStore.addHistory(context, "Presence changed", "Changed to $new") } }, custom, { custom = it }, returnAt, { returnAt = it }, error, { scope.launch { runCatching { AvailabilityRepository.saveAvailability(mode, custom, returnAt) }.onSuccess { error = "Saved successfully." }.onFailure { error = it.message ?: "Save failed." } } }, onSignOut)
             "Schedule" -> ScheduleScreen(Modifier.padding(pad))
             "Activity" -> ActivityScreen(Modifier.padding(pad))
+            "Profile" -> ProfileScreen(Modifier.padding(pad), onOpenSettings = { tab = "Settings" }, onSignOut = onSignOut)
             else -> SettingsScreen(Modifier.padding(pad), onSignOut)
         }
     }
@@ -162,6 +163,20 @@ private fun SettingsScreen(mod: Modifier, onSignOut: ()->Unit) {
     }
 }
 
+
+@Composable
+private fun ProfileScreen(mod: Modifier, onOpenSettings: () -> Unit, onSignOut: () -> Unit) {
+    var profile by remember { mutableStateOf<UserProfile?>(null) }
+    var message by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { runCatching { AuthRepository.loadMyProfile() }.onSuccess { profile = it }.onFailure { message = it.message ?: "Profile unavailable" } }
+    LazyColumn(mod.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item { Text("Profile", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold); Text("Your account and personal details", color = Muted) }
+        item { CardBox { Text(profile?.displayName?.ifBlank { "Your account" } ?: "Your account", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold); Text(profile?.phoneNumber ?: "Add a phone number in settings", color = Muted); Text(profile?.profession ?: "Profession not set", color = Muted); Text(profile?.bio ?: "Add a short introduction about yourself.", color = Muted); if (message.isNotBlank()) Text(message, color = Mint) } }
+        item { CardBox { Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Settings, null, tint = Mint); Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text("Settings", color = Color.White, fontWeight = FontWeight.Bold); Text("Preferences, permissions, security and app information", color = Muted, fontSize = 12.sp) }; Icon(Icons.Default.ChevronRight, null, tint = Muted) }; Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) { Text("Open settings") } } }
+        item { CardBox { Text("Premium", color = Mint, fontWeight = FontWeight.Bold); Text("Planned membership: $1.50/month or $18/year, with a 3-day trial for eligible new accounts.", color = Color.White); Text("Purchases are not enabled until secure checkout and server-side entitlement verification are connected.", color = Muted) } }
+        item { OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) { Text("Sign out") } }
+    }
+}
 
 @Composable
 private fun CallAssistantSettingsSection() {
