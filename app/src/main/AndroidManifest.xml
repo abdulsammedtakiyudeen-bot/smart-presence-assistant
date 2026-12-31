@@ -32,6 +32,7 @@
         </service>
         <receiver android:name=".PresenceAlarmReceiver" android:exported="false"/>
         <receiver android:name=".DailyProductivityReceiver" android:exported="false"/>
+        <receiver android:name=".TaskReminderReceiver" android:exported="false"/>
         <receiver android:name=".AvailabilityReturnReceiver" android:exported="false"/>
         <receiver android:name=".BootRescheduleReceiver" android:enabled="true" android:exported="true">
             <intent-filter>
