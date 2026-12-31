@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import io.github.jan.supabase.auth.handleDeeplinks
 
 private val Navy = Color(0xFF101A2C)
 private val Panel = Color(0xFF1B2940)
