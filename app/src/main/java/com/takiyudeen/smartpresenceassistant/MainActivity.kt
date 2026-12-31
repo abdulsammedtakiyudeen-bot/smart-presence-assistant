@@ -53,21 +53,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Composable
-
-
-@Composable
-private fun ResetPasswordScreen(onDone: () -> Unit) {
-    var p by remember { mutableStateOf("") }; var q by remember { mutableStateOf("") }; var msg by remember { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
-    Column(Modifier.fillMaxSize().background(Navy).padding(24.dp), verticalArrangement = Arrangement.Center) {
-        Text("Reset password", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        OutlinedTextField(p, { p = it }, label = { Text("New password") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(q, { q = it }, label = { Text("Confirm password") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-        Text(msg, color = Mint)
-        Button(onClick = { if(p.length < 8 || p != q) msg = "Use at least 8 characters and make both passwords match." else scope.launch { runCatching { AuthRepository.changePassword(p) }.onSuccess { onDone() }.onFailure { msg = it.message ?: "Unable to update password." } } }, modifier = Modifier.fillMaxWidth()) { Text("Update password") }
-    }
-}
 
 @Composable
 private fun PresenceApp(onSignOut: () -> Unit) {
