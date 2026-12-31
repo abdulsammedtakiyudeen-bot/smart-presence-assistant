@@ -120,6 +120,23 @@ fun SmartTaskManagerScreen(
         TaskReminderManager.sync(context, next)
     }
 
+    fun completeTask(task: SmartTask, completed: Boolean) {
+        if (!completed || task.repeat == "Never") {
+            update(tasks.map { if (it.id == task.id) it.copy(completed = completed) else it })
+            return
+        }
+        val due = task.dueLabel.toLongOrNull()
+        val interval = when (task.repeat) { "Daily" -> Calendar.DAY_OF_YEAR; "Weekly" -> Calendar.WEEK_OF_YEAR; "Monthly" -> Calendar.MONTH; else -> null }
+        if (due == null || interval == null) {
+            update(tasks.map { if (it.id == task.id) it.copy(completed = true) else it })
+            return
+        }
+        val nextDate = Calendar.getInstance().apply { timeInMillis = due }
+        do { nextDate.add(interval, 1) } while (nextDate.timeInMillis <= System.currentTimeMillis())
+        val nextOccurrence = task.copy(id = UUID.randomUUID().toString(), dueLabel = nextDate.timeInMillis.toString(), completed = false)
+        update(tasks.map { if (it.id == task.id) it.copy(completed = true) else it } + nextOccurrence)
+    }
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp),
@@ -235,7 +252,7 @@ fun SmartTaskManagerScreen(
                                 Text("${task.category} · ${task.priority} priority", color = TaskMint, fontSize = 11.sp)
                             }
                             Checkbox(checked = task.completed, onCheckedChange = { done ->
-                                update(tasks.map { if (it.id == task.id) it.copy(completed = done) else it })
+                                completeTask(task, done)
                             })
                         }
                         if (task.details.isNotBlank()) Text(task.details, color = TaskMuted, fontSize = 12.sp)
@@ -358,7 +375,12 @@ fun SmartTaskManagerScreen(
                         OutlinedTextField(priority, { priority = it }, label = { Text("Priority") }, modifier = Modifier.weight(1f), singleLine = true)
                         OutlinedTextField(estimate, { estimate = it.filter(Char::isDigit).take(4) }, label = { Text("Minutes") }, modifier = Modifier.weight(1f), singleLine = true)
                     }
-                    OutlinedTextField(repeat, { repeat = it }, label = { Text("Repeat") }, singleLine = true)
+                    Text("Repeat task", color = TaskMuted, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        listOf("Never", "Daily", "Weekly", "Monthly").forEach { option ->
+                            FilterChip(selected = repeat == option, onClick = { repeat = option }, label = { Text(option) })
+                        }
+                    }
                 }
             },
             confirmButton = {
