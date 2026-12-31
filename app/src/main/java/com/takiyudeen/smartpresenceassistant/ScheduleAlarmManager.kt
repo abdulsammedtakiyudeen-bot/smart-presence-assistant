@@ -1,4 +1,3 @@
-
 package com.takiyudeen.smartpresenceassistant
 
 import android.app.AlarmManager
@@ -7,75 +6,101 @@ import android.content.Context
 import android.content.Intent
 import java.util.Calendar
 
+/**
+ * One alarm drives the whole weekly schedule engine. At every boundary we
+ * recalculate the winning schedule, which also handles overlaps and endings.
+ */
 object ScheduleAlarmManager {
+    private const val PREFS = "schedule_engine"
+    private const val BASELINE = "baseline_mode"
+    private const val ACTIVE_ID = "active_schedule_id"
+    private const val REQUEST_CODE = 1001
 
-    fun rescheduleAll(context: Context) {
-        armNext(context)
-    }
+    private data class Occurrence(val start: Long, val end: Long, val schedule: PresenceSchedule)
 
-    fun armNext(context: Context) {
-        val now = Calendar.getInstance()
-        val candidates = mutableListOf<Pair<Long, String>>()
+    fun rescheduleAll(context: Context) = reconcile(context)
 
-        PresenceLocalStore.schedules(context)
-            .filter { it.enabled }
-            .forEach { schedule ->
+    fun armNext(context: Context) = reconcile(context)
 
-                for (offset in 0..7) {
-                    val calendar = Calendar.getInstance().apply {
-                        add(Calendar.DAY_OF_YEAR, offset)
-                        set(Calendar.HOUR_OF_DAY, schedule.startHour)
-                        set(Calendar.MINUTE, schedule.startMinute)
-                        set(Calendar.SECOND, 0)
-                        set(Calendar.MILLISECOND, 0)
-                    }
+    fun reconcile(context: Context) {
+        val now = System.currentTimeMillis()
+        val schedules = PresenceLocalStore.schedules(context).filter { it.enabled && it.days.isNotEmpty() }
+        val occurrences = mutableListOf<Occurrence>()
 
-                    val day = calendar.get(Calendar.DAY_OF_WEEK)
-
-                    if (
-                        day in schedule.days &&
-                        calendar.timeInMillis > now.timeInMillis
-                    ) {
-                        candidates.add(
-                            calendar.timeInMillis to schedule.mode
-                        )
-                    }
-                }
+        // Include recent start dates so overnight schedules remain active after midnight.
+        for (offset in -7..14) {
+            val day = Calendar.getInstance().apply {
+                timeInMillis = now
+                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                add(Calendar.DAY_OF_YEAR, offset)
             }
+            val weekday = day.get(Calendar.DAY_OF_WEEK)
+            schedules.filter { weekday in it.days }.forEach { schedule ->
+                val start = (day.clone() as Calendar).apply {
+                    set(Calendar.HOUR_OF_DAY, schedule.startHour)
+                    set(Calendar.MINUTE, schedule.startMinute)
+                }.timeInMillis
+                val startMinutes = schedule.startHour * 60 + schedule.startMinute
+                val endMinutes = schedule.endHour * 60 + schedule.endMinute
+                val endDayOffset = if (endMinutes <= startMinutes) 1 else 0
+                val end = (day.clone() as Calendar).apply {
+                    add(Calendar.DAY_OF_YEAR, endDayOffset)
+                    set(Calendar.HOUR_OF_DAY, schedule.endHour)
+                    set(Calendar.MINUTE, schedule.endMinute)
+                }.timeInMillis
+                occurrences += Occurrence(start, end, schedule)
+            }
+        }
 
-        val next = candidates.minByOrNull { it.first } ?: return
+        val active = occurrences.filter { it.start <= now && now < it.end }
+            .maxByOrNull { it.start }
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val previousActive = prefs.getLong(ACTIVE_ID, 0L)
+        val currentActive = active?.schedule?.id ?: 0L
 
-        val intent = Intent(
-            context,
-            PresenceAlarmReceiver::class.java
-        ).putExtra("mode", next.second)
+        if (previousActive == 0L && currentActive != 0L) {
+            prefs.edit().putString(BASELINE, CallAssistantStore.activeMode(context)).apply()
+        }
 
-        val pendingIntent = PendingIntent.getBroadcast(
-            context,
-            1001,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or
-                PendingIntent.FLAG_IMMUTABLE
+        val targetMode = when {
+            active != null -> active.schedule.mode
+            previousActive != 0L -> prefs.getString(BASELINE, "Available") ?: "Available"
+            else -> null
+        }
+
+        if (targetMode != null && targetMode != CallAssistantStore.activeMode(context)) {
+            CallAssistantStore.setActiveMode(context, targetMode)
+            PresenceLocalStore.addHistory(
+                context,
+                if (active == null) "Schedule ended" else "Scheduled presence",
+                if (active == null) "Restored $targetMode after scheduled availability." else "Active schedule: ${active.schedule.title} · $targetMode"
+            )
+            PresenceNotifications.show(
+                context,
+                if (active == null) "Schedule finished" else "Presence updated",
+                if (active == null) "Your previous presence has been restored to $targetMode." else "Your status is now $targetMode."
+            )
+        }
+
+        prefs.edit().putLong(ACTIVE_ID, currentActive).apply()
+        if (active == null && previousActive != 0L) prefs.edit().remove(BASELINE).apply()
+
+        val nextBoundary = occurrences.flatMap { listOf(it.start, it.end) }
+            .filter { it > now }.minOrNull()
+        val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val pending = PendingIntent.getBroadcast(
+            context, REQUEST_CODE,
+            Intent(context, PresenceAlarmReceiver::class.java).setAction("com.takiyudeen.smartpresenceassistant.SCHEDULE_RECONCILE"),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-
-        val alarmManager =
-            context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-
-        if (
-            android.os.Build.VERSION.SDK_INT < 31 ||
-            alarmManager.canScheduleExactAlarms()
-        ) {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                next.first,
-                pendingIntent
-            )
-        } else {
-            alarmManager.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                next.first,
-                pendingIntent
-            )
+        alarm.cancel(pending)
+        if (nextBoundary != null) {
+            if (android.os.Build.VERSION.SDK_INT < 31 || alarm.canScheduleExactAlarms()) {
+                alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextBoundary, pending)
+            } else {
+                alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextBoundary, pending)
+            }
         }
     }
 }
