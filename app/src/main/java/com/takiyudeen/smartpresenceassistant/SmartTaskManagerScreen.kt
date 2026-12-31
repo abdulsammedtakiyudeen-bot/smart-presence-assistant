@@ -56,19 +56,23 @@ object SmartTaskStore {
     private const val TASKS = "tasks_json"
     private const val AUDIENCE = "audience"
 
+    private fun prefs(context: Context) = context.getSharedPreferences(
+        "$PREFS-${AuthRepository.currentUserId() ?: "signed_out"}",
+        Context.MODE_PRIVATE
+    )
+
     fun audience(context: Context): TaskAudience =
-        runCatching { TaskAudience.valueOf(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(AUDIENCE, "") ?: "") }.getOrNull()
+        runCatching { TaskAudience.valueOf(prefs(context).getString(AUDIENCE, "") ?: "") }.getOrNull()
             ?: TaskAudience.OTHER
 
-    fun hasAudience(context: Context): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(AUDIENCE)
+    fun hasAudience(context: Context): Boolean = prefs(context).contains(AUDIENCE)
 
     fun saveAudience(context: Context, audience: TaskAudience) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(AUDIENCE, audience.name).apply()
+        prefs(context).edit().putString(AUDIENCE, audience.name).apply()
     }
 
     fun load(context: Context): List<SmartTask> = runCatching {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(TASKS, "[]") ?: "[]"
+        val raw = prefs(context).getString(TASKS, "[]") ?: "[]"
         val json = JSONArray(raw)
         (0 until json.length()).map { i ->
             val o = json.getJSONObject(i)
@@ -97,7 +101,7 @@ object SmartTaskStore {
                 .put("repeat", t.repeat).put("completed", t.completed)
                 .put("subtasks", JSONArray().apply { t.subtasks.forEach { step -> put(JSONObject().put("id", step.id).put("title", step.title).put("completed", step.completed)) } }))
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(TASKS, json.toString()).apply()
+        prefs(context).edit().putString(TASKS, json.toString()).apply()
     }
 
     fun newTask(title: String, details: String, category: String, due: String, reminder: String,
