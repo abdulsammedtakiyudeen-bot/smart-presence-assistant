@@ -1,0 +1,274 @@
+package com.takiyudeen.smartpresenceassistant
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.util.UUID
+
+private val TaskNavy = Color(0xFF101A2C)
+private val TaskPanel = Color(0xFF1B2940)
+private val TaskMint = Color(0xFF55D6B0)
+private val TaskMuted = Color(0xFF9BAAC0)
+
+enum class TaskAudience(val label: String) {
+    STUDENT("Student"), WORKER("Worker"), PERSONAL("Personal"), OTHER("Other")
+}
+
+data class SmartTask(
+    val id: String,
+    val title: String,
+    val details: String,
+    val category: String,
+    val dueLabel: String,
+    val reminder: String,
+    val priority: String,
+    val estimateMinutes: Int,
+    val repeat: String,
+    val completed: Boolean
+)
+
+object SmartTaskStore {
+    private const val PREFS = "smart_task_manager"
+    private const val TASKS = "tasks_json"
+    private const val AUDIENCE = "audience"
+
+    fun audience(context: Context): TaskAudience =
+        runCatching { TaskAudience.valueOf(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(AUDIENCE, "") ?: "") }.getOrNull()
+            ?: TaskAudience.OTHER
+
+    fun hasAudience(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(AUDIENCE)
+
+    fun saveAudience(context: Context, audience: TaskAudience) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(AUDIENCE, audience.name).apply()
+    }
+
+    fun load(context: Context): List<SmartTask> = runCatching {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(TASKS, "[]") ?: "[]"
+        val json = JSONArray(raw)
+        (0 until json.length()).map { i ->
+            val o = json.getJSONObject(i)
+            SmartTask(o.getString("id"), o.getString("title"), o.optString("details"), o.optString("category"),
+                o.optString("dueLabel"), o.optString("reminder"), o.optString("priority", "Normal"),
+                o.optInt("estimateMinutes", 30), o.optString("repeat", "Never"), o.optBoolean("completed"))
+        }
+    }.getOrDefault(emptyList())
+
+    fun save(context: Context, tasks: List<SmartTask>) {
+        val json = JSONArray()
+        tasks.forEach { t ->
+            json.put(JSONObject().put("id", t.id).put("title", t.title).put("details", t.details)
+                .put("category", t.category).put("dueLabel", t.dueLabel).put("reminder", t.reminder)
+                .put("priority", t.priority).put("estimateMinutes", t.estimateMinutes)
+                .put("repeat", t.repeat).put("completed", t.completed))
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(TASKS, json.toString()).apply()
+    }
+
+    fun newTask(title: String, details: String, category: String, due: String, reminder: String,
+                priority: String, estimate: Int, repeat: String) =
+        SmartTask(UUID.randomUUID().toString(), title, details, category, due, reminder, priority, estimate, repeat, false)
+}
+
+@Composable
+fun SmartTaskManagerScreen(
+    modifier: Modifier = Modifier,
+    isPremium: Boolean = false,
+    onOpenPremium: () -> Unit,
+    onStartFocus: (String) -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var audience by remember { mutableStateOf(SmartTaskStore.audience(context)) }
+    var audienceChosen by remember { mutableStateOf(SmartTaskStore.hasAudience(context)) }
+    var tasks by remember { mutableStateOf(SmartTaskStore.load(context)) }
+    var showAdd by remember { mutableStateOf(false) }
+    var filter by remember { mutableStateOf("Today & upcoming") }
+    var info by remember { mutableStateOf("") }
+    val activeTasks = tasks.count { !it.completed }
+    val freeLimitReached = !isPremium && activeTasks >= 3
+
+    fun update(next: List<SmartTask>) {
+        tasks = next
+        SmartTaskStore.save(context, next)
+    }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)
+    ) {
+        item {
+            Text("Smart Task Manager", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Text("Plan your time. Remember what matters. Get things done.", color = TaskMuted, fontSize = 13.sp)
+        }
+        item {
+            Surface(color = TaskPanel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("YOUR DAY, MORE UNDER CONTROL", color = TaskMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("Keep classes, work, appointments and personal tasks together. Get reminders, recover missed tasks and connect important work with Focus sessions.", color = Color.White, fontSize = 13.sp)
+                    Text("A presence-aware planner that connects your tasks with availability and focus.", color = TaskMuted, fontSize = 12.sp)
+                }
+            }
+        }
+        if (!audienceChosen) {
+            item {
+                Text("How will you use Smart Task Manager?", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text("Choose a starting profile. You can still create any kind of task.", color = TaskMuted, fontSize = 12.sp)
+                TaskAudience.values().forEach { option ->
+                    Surface(
+                        color = TaskPanel, shape = RoundedCornerShape(13.dp),
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            audience = option; audienceChosen = true; SmartTaskStore.saveAudience(context, option)
+                        }
+                    ) {
+                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(when(option) {
+                                TaskAudience.STUDENT -> Icons.Default.School
+                                TaskAudience.WORKER -> Icons.Default.Work
+                                TaskAudience.PERSONAL -> Icons.Default.Person
+                                else -> Icons.Default.Groups
+                            }, null, tint = TaskMint)
+                            Spacer(Modifier.width(10.dp))
+                            Column {
+                                Text(option.label, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text(when(option) {
+                                    TaskAudience.STUDENT -> "Classes, assignments, exams and revision"
+                                    TaskAudience.WORKER -> "Shifts, meetings, projects and follow-ups"
+                                    TaskAudience.PERSONAL -> "Appointments, errands and everyday plans"
+                                    else -> "Build your own activity categories"
+                                }, color = TaskMuted, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("${audience.label} planner", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text("$activeTasks active tasks · ${tasks.count { it.completed }} completed", color = TaskMuted, fontSize = 12.sp)
+                    }
+                    TextButton(onClick = { audienceChosen = false }) { Text("Change profile", color = TaskMint) }
+                }
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Today & upcoming", "Completed").forEach { label ->
+                        FilterChip(selected = filter == label, onClick = { filter = label }, label = { Text(label) })
+                    }
+                }
+            }
+            item {
+                Button(
+                    onClick = { if (freeLimitReached) info = "The Free plan allows 3 active tasks. Complete a task or view Premium for expanded capacity." else showAdd = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = TaskMint, contentColor = TaskNavy)
+                ) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("Add a new task", fontWeight = FontWeight.Bold) }
+            }
+            if (freeLimitReached) {
+                item {
+                    Surface(color = TaskPanel, shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, TaskMint.copy(alpha = .4f))) {
+                        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Free plan limit reached", color = TaskMint, fontWeight = FontWeight.Bold)
+                            Text("You can keep up to 3 active tasks on Free. Premium gives you expanded task capacity and advanced planning tools.", color = Color.White, fontSize = 12.sp)
+                            TextButton(onClick = onOpenPremium) { Text("Explore Premium", color = TaskMint) }
+                        }
+                    }
+                }
+            }
+            val visible = if (filter == "Completed") tasks.filter { it.completed } else tasks.filter { !it.completed }
+            if (visible.isEmpty()) item { Text("Nothing here yet. Add a task to start planning.", color = TaskMuted) }
+            items(visible, key = { it.id }) { task ->
+                Surface(color = TaskPanel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(task.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text("${task.category} · ${task.priority} priority", color = TaskMint, fontSize = 11.sp)
+                            }
+                            Checkbox(checked = task.completed, onCheckedChange = { done ->
+                                update(tasks.map { if (it.id == task.id) it.copy(completed = done) else it })
+                            })
+                        }
+                        if (task.details.isNotBlank()) Text(task.details, color = TaskMuted, fontSize = 12.sp)
+                        Text("When: ${task.dueLabel.ifBlank { "Not set" }} · Reminder: ${task.reminder.ifBlank { "None" }}", color = TaskMuted, fontSize = 12.sp)
+                        Text("Estimated time: ${task.estimateMinutes} min · Repeat: ${task.repeat}", color = TaskMuted, fontSize = 12.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { onStartFocus(task.title) }) { Icon(Icons.Default.Timer, null); Spacer(Modifier.width(4.dp)); Text("Focus on this") }
+                            TextButton(onClick = { update(tasks.filterNot { it.id == task.id }) }) { Text("Delete", color = TaskMuted) }
+                        }
+                    }
+                }
+            }
+            item {
+                Surface(color = TaskPanel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("Smart planning tools", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Task reminders, missed-task recovery, deadline countdowns, task breakdown, recurring schedules and workload insights are part of the planned full experience. This first app-first build stores tasks locally; timed notifications and advanced automation will be added in the integration work.", color = TaskMuted, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+        if (info.isNotBlank()) item { Text(info, color = TaskMint, fontSize = 12.sp) }
+    }
+
+    if (showAdd) {
+        var title by remember { mutableStateOf("") }
+        var details by remember { mutableStateOf("") }
+        var category by remember { mutableStateOf(when(audience) {
+            TaskAudience.STUDENT -> "Assignment"
+            TaskAudience.WORKER -> "Work task"
+            TaskAudience.PERSONAL -> "Personal"
+            else -> "Other"
+        }) }
+        var due by remember { mutableStateOf("") }
+        var reminder by remember { mutableStateOf("15 minutes before") }
+        var priority by remember { mutableStateOf("Normal") }
+        var estimate by remember { mutableStateOf("30") }
+        var repeat by remember { mutableStateOf("Never") }
+        AlertDialog(
+            onDismissRequest = { showAdd = false },
+            title = { Text("Create a task") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(title, { title = it }, label = { Text("Task name") }, singleLine = true)
+                    OutlinedTextField(details, { details = it }, label = { Text("Notes (optional)") })
+                    OutlinedTextField(category, { category = it }, label = { Text("Category") }, singleLine = true)
+                    OutlinedTextField(due, { due = it }, label = { Text("Date and time / deadline") }, singleLine = true, placeholder = { Text("e.g. Friday, 3:00 PM") })
+                    OutlinedTextField(reminder, { reminder = it }, label = { Text("Reminder") }, singleLine = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(priority, { priority = it }, label = { Text("Priority") }, modifier = Modifier.weight(1f), singleLine = true)
+                        OutlinedTextField(estimate, { estimate = it.filter(Char::isDigit).take(4) }, label = { Text("Minutes") }, modifier = Modifier.weight(1f), singleLine = true)
+                    }
+                    OutlinedTextField(repeat, { repeat = it }, label = { Text("Repeat") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (title.isNotBlank()) {
+                        update(tasks + SmartTaskStore.newTask(title.trim(), details.trim(), category.trim(), due.trim(), reminder.trim(), priority.trim(), estimate.toIntOrNull() ?: 30, repeat.trim()))
+                        showAdd = false
+                    }
+                }) { Text("Save task") }
+            },
+            dismissButton = { TextButton(onClick = { showAdd = false }) { Text("Cancel") } }
+        )
+    }
+}
