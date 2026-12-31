@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun DashboardScreen() {
+fun DashboardScreen(onSignOut: () -> Unit) {
     var selectedMode by remember { mutableStateOf("Available") }
     var selectedTab by remember { mutableStateOf("Home") }
     val modes = listOf("Available", "Class", "Study", "Meeting", "Rest")
