@@ -13,6 +13,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.draw.clip
+import coil.compose.AsyncImage
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -85,9 +88,12 @@ private fun PresenceApp(onSignOut: () -> Unit) {
 @Composable
 private fun HomeScreen(mod: Modifier, mode: String, onMode: (String)->Unit, custom: String, onCustom: (String)->Unit, returnAt: String?, onReturn: (String)->Unit, error: String, onSave: ()->Unit, onSignOut: ()->Unit) {
     val context = LocalContext.current
+    var profile by remember { mutableStateOf<UserProfile?>(null) }
+    LaunchedEffect(Unit) { runCatching { AuthRepository.loadMyProfile() }.onSuccess { profile = it } }
+    val greetingName = profile?.displayName?.trim()?.split(" ")?.lastOrNull()?.takeIf { it.isNotBlank() } ?: "there"
     val modes = listOf("Available", "Class", "Study", "Meeting", "Rest", "Custom")
     LazyColumn(mod.padding(horizontal = 18.dp), contentPadding = PaddingValues(vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("SMART PRESENCE", color = Mint, fontWeight = FontWeight.Bold, letterSpacing = 2.sp); Text("Your time, respected.", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold) }; TextButton(onClick = onSignOut) { Text("Sign out", color = Mint) } } }
+        item { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { if (!profile?.avatarUrl.isNullOrBlank()) { AsyncImage(model = profile?.avatarUrl, contentDescription = "Profile photo", modifier = Modifier.size(54.dp).clip(RoundedCornerShape(27.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop) } else { Surface(modifier = Modifier.size(54.dp), shape = RoundedCornerShape(27.dp), color = Panel, border = BorderStroke(1.dp, Mint.copy(alpha = 0.5f))) { Box(contentAlignment = Alignment.Center) { Text(greetingName.take(1).uppercase(), color = Mint, fontSize = 22.sp, fontWeight = FontWeight.Bold) } } }; Column(Modifier.weight(1f)) { Text("Hi $greetingName,", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold); Text("Your time, respected.", color = Muted, fontSize = 13.sp) }; Icon(Icons.Default.VerifiedUser, contentDescription = "Smart Presence Assistant", tint = Mint) } }
         item { CardBox { Text("CURRENT PRESENCE", color = Muted, fontSize = 11.sp); Text(mode, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold); Text(if(mode == "Available") "You're open to calls and messages." else "Your selected presence is active.", color = Muted) } }
         item { Text("Choose your mode", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
         item { DailyProductivitySection(mode, onMode) }
