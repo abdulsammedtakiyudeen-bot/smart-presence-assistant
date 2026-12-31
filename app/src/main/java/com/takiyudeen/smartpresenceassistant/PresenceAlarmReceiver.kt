@@ -20,7 +20,7 @@ object PresenceNotifications {
     private const val CHANNEL_ID = "presence_updates"
     private const val CHANNEL_NAME = "Call and presence reports"
 
-    fun show(context: Context, title: String, message: String) {
+    fun show(context: Context, title: String, message: String, openActivityReport: Boolean = true) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -38,12 +38,12 @@ object PresenceNotifications {
 
         // Keep sensitive caller details inside the app rather than on the lock screen.
         val openReport = Intent(context, MainActivity::class.java).apply {
-            putExtra(MainActivity.EXTRA_OPEN_ACTIVITY_REPORT, true)
+            putExtra(MainActivity.EXTRA_OPEN_ACTIVITY_REPORT, openActivityReport)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         }
         val pendingIntent = PendingIntent.getActivity(
             context,
-            4101,
+            if (openActivityReport) 4101 else 4102,
             openReport,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
