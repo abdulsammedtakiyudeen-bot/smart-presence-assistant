@@ -216,7 +216,7 @@ fun SmartTaskManagerScreen(
                 if (task.completed) return false
                 val due = dueTime(task)
                 return when (filter) {
-                    "Today" -> due != null && due >= startOfToday && due < startOfTomorrow
+                    "Today" -> due != null && due >= now && due < startOfTomorrow
                     "Overdue" -> due != null && due < now
                     "Upcoming" -> due == null || due >= startOfTomorrow
                     else -> true
@@ -246,7 +246,7 @@ fun SmartTaskManagerScreen(
                         Text("Estimated time: ${task.estimateMinutes} min · Repeat: ${task.repeat}", color = TaskMuted, fontSize = 12.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (!task.completed) OutlinedButton(onClick = { onStartFocus(task.title) }) { Icon(Icons.Default.Timer, null); Spacer(Modifier.width(4.dp)); Text("Focus on this") }
-                            if (!task.completed && due != null && due < now) OutlinedButton(onClick = { recoveryTask = task }) { Icon(Icons.Default.EventRepeat, null); Spacer(Modifier.width(4.dp)); Text("Reschedule") }
+                            if (!task.completed && due != null && due < now) OutlinedButton(onClick = { recoveryTask = task }) { Icon(Icons.Default.Replay, null); Spacer(Modifier.width(4.dp)); Text("Reschedule") }
                             TextButton(onClick = { update(tasks.filterNot { it.id == task.id }) }) { Text("Delete", color = TaskMuted) }
                         }
                     }
