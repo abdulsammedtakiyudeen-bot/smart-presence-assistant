@@ -218,11 +218,17 @@ fun SmartTaskManagerScreen(
                 val dueToday = tasks.filter { !it.completed && (it.dueLabel.toLongOrNull()?.let { due -> due >= todayStart && due < tomorrowStart } == true) }
                 val minutesPlanned = dueToday.sumOf { it.estimateMinutes.coerceAtLeast(0) }
                 val overdueCount = tasks.count { !it.completed && (it.dueLabel.toLongOrNull()?.let { due -> due < nowForWorkload } == true) }
+                val estimatedWindows = dueToday.mapNotNull { task ->
+                    task.dueLabel.toLongOrNull()?.let { due -> (due - task.estimateMinutes.coerceAtLeast(1) * 60_000L) to due }
+                }.sortedBy { it.first }
+                val possibleOverlaps = estimatedWindows.zipWithNext().count { pair -> pair.second.first < pair.first.second }
                 Surface(color = TaskPanel, shape = RoundedCornerShape(13.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("Today’s workload", color = TaskMint, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Text("${dueToday.size} scheduled tasks · ${minutesPlanned / 60}h ${minutesPlanned % 60}m estimated", color = Color.White, fontSize = 13.sp)
                         Text(if (overdueCount == 0) "No overdue tasks." else "$overdueCount task(s) need attention from an earlier deadline.", color = TaskMuted, fontSize = 12.sp)
+                        if (possibleOverlaps > 0) Text("$possibleOverlaps possible workload overlap(s). Review estimated work windows and adjust deadlines if needed.", color = Color(0xFFFFB36B), fontSize = 11.sp)
+                        else Text("No estimated workload overlaps detected for today's tasks.", color = TaskMuted, fontSize = 11.sp)
                     }
                 }
             }
@@ -450,7 +456,16 @@ fun SmartTaskManagerScreen(
                         OutlinedTextField(priority, { priority = it }, label = { Text("Priority") }, modifier = Modifier.weight(1f), singleLine = true)
                         OutlinedTextField(estimate, { estimate = it.filter(Char::isDigit).take(4) }, label = { Text("Minutes") }, modifier = Modifier.weight(1f), singleLine = true)
                     }
-                    OutlinedTextField(subtasksText, { subtasksText = it }, label = { Text("Break into steps (one per line)") }, minLines = 2)
+                    if (isPremium) {
+                        OutlinedTextField(subtasksText, { subtasksText = it }, label = { Text("Break into steps (one per line)") }, minLines = 2)
+                    } else {
+                        Surface(color = TaskPanel, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth().clickable { onOpenPremium() }) {
+                            Column(Modifier.padding(10.dp)) {
+                                Text("Task breakdown · Premium", color = TaskMint, fontWeight = FontWeight.SemiBold)
+                                Text("Turn a large task into individually checkable steps with Premium.", color = TaskMuted, fontSize = 11.sp)
+                            }
+                        }
+                    }
                     Text("Repeat task", color = TaskMuted, fontSize = 12.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         listOf("Never", "Daily", "Weekly", "Monthly").forEach { option ->
