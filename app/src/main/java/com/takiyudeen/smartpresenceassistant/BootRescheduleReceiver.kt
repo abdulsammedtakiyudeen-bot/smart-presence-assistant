@@ -15,6 +15,7 @@ class BootRescheduleReceiver : BroadcastReceiver() {
             try {
                 ScheduleAlarmManager.rescheduleAll(context)
                 DailyProductivityManager.reschedule(context)
+                AvailabilityReturnManager.reschedule(context)
 
                 Log.d(
                     "BootRescheduleReceiver",
