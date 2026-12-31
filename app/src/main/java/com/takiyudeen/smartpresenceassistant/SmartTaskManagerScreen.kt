@@ -31,6 +31,14 @@ private val TaskPanel = Color(0xFF1B2940)
 private val TaskMint = Color(0xFF55D6B0)
 private val TaskMuted = Color(0xFF9BAAC0)
 
+private fun parseTaskReminderOffsets(value: String): Set<Int> = value.split(";").mapNotNull { part ->
+    if (part.trim().equals("At task time", ignoreCase = true)) 0
+    else Regex("([0-9]+) minutes before").find(part)?.groupValues?.get(1)?.toIntOrNull()
+}.toSet()
+
+private fun formatTaskReminderOffsets(offsets: Set<Int>): String =
+    offsets.sortedDescending().joinToString("; ") { if (it == 0) "At task time" else "$it minutes before" }
+
 enum class TaskAudience(val label: String) {
     STUDENT("Student"), WORKER("Worker"), PERSONAL("Personal"), OTHER("Other")
 }
@@ -396,7 +404,7 @@ fun SmartTaskManagerScreen(
         var details by remember(task.id) { mutableStateOf(task.details) }
         var category by remember(task.id) { mutableStateOf(task.category) }
         var dueAt by remember(task.id) { mutableStateOf(task.dueLabel.toLongOrNull()) }
-        var reminder by remember(task.id) { mutableStateOf(task.reminder) }
+        var reminderOffsets by remember(task.id) { mutableStateOf(parseTaskReminderOffsets(task.reminder)) }
         var priority by remember(task.id) { mutableStateOf(task.priority) }
         var estimate by remember(task.id) { mutableStateOf(task.estimateMinutes.toString()) }
         var repeat by remember(task.id) { mutableStateOf(task.repeat) }
@@ -424,10 +432,18 @@ fun SmartTaskManagerScreen(
                     }, modifier = Modifier.fillMaxWidth()) {
                         Text(dueAt?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) } ?: "Choose date and time")
                     }
-                    Text("Reminder", color = TaskMuted, fontSize = 12.sp)
+                    Text(if (isPremium) "Reminder stages · choose more than one" else "Reminder timing", color = TaskMuted, fontSize = 12.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf("At task time", "5 minutes before", "15 minutes before", "30 minutes before", "60 minutes before").forEach { option ->
-                            FilterChip(selected = reminder == option, onClick = { reminder = option }, label = { Text(option.substringBefore(" minutes").replace("At task time", "At time")) })
+                        listOf(0, 5, 15, 30, 60).forEach { mins ->
+                            FilterChip(
+                                selected = reminderOffsets.contains(mins),
+                                onClick = {
+                                    reminderOffsets = if (isPremium) {
+                                        if (reminderOffsets.contains(mins)) reminderOffsets - mins else reminderOffsets + mins
+                                    } else setOf(mins)
+                                },
+                                label = { Text(if (mins == 0) "At time" else "${mins}m") }
+                            )
                         }
                     }
                     OutlinedTextField(priority, { priority = it }, label = { Text("Priority") }, singleLine = true)
@@ -445,7 +461,7 @@ fun SmartTaskManagerScreen(
                         update(tasks.map { current ->
                             if (current.id == task.id) current.copy(
                                 title = title.trim(), details = details.trim(), category = category.trim(),
-                                dueLabel = dueAt?.toString().orEmpty(), reminder = reminder,
+                                dueLabel = dueAt?.toString().orEmpty(), reminder = formatTaskReminderOffsets(reminderOffsets),
                                 priority = priority.trim(), estimateMinutes = estimate.toIntOrNull() ?: 30,
                                 repeat = repeat
                             ) else current
@@ -492,8 +508,7 @@ fun SmartTaskManagerScreen(
             else -> "Other"
         }) }
         var dueAt by remember { mutableStateOf<Long?>(null) }
-        var reminderMinutes by remember { mutableStateOf(15) }
-        var reminder by remember { mutableStateOf("15 minutes before") }
+        var reminderOffsets by remember { mutableStateOf(setOf(15)) }
         var priority by remember { mutableStateOf("Normal") }
         var estimate by remember { mutableStateOf("30") }
         var repeat by remember { mutableStateOf("Never") }
@@ -522,12 +537,13 @@ fun SmartTaskManagerScreen(
                     }, modifier = Modifier.fillMaxWidth()) {
                         Text(dueAt?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) } ?: "Choose date and time")
                     }
-                    Text("Reminder timing", color = TaskMuted, fontSize = 12.sp)
+                    Text(if (isPremium) "Reminder stages · choose more than one" else "Reminder timing", color = TaskMuted, fontSize = 12.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         listOf(0, 5, 15, 30, 60).forEach { mins ->
-                            FilterChip(selected = reminderMinutes == mins, onClick = {
-                                reminderMinutes = mins
-                                reminder = if (mins == 0) "At task time" else "$mins minutes before"
+                            FilterChip(selected = reminderOffsets.contains(mins), onClick = {
+                                reminderOffsets = if (isPremium) {
+                                    if (reminderOffsets.contains(mins)) reminderOffsets - mins else reminderOffsets + mins
+                                } else setOf(mins)
                             }, label = { Text(if (mins == 0) "At time" else "${mins}m") })
                         }
                     }
@@ -558,7 +574,7 @@ fun SmartTaskManagerScreen(
                     if (title.isNotBlank()) {
                         val steps = subtasksText.lines().map { it.trim() }.filter { it.isNotEmpty() }.distinct()
                             .map { TaskSubtask(UUID.randomUUID().toString(), it) }
-                        update(tasks + SmartTaskStore.newTask(title.trim(), details.trim(), category.trim(), dueAt?.toString().orEmpty(), reminder.trim(), priority.trim(), estimate.toIntOrNull() ?: 30, repeat.trim(), steps))
+                        update(tasks + SmartTaskStore.newTask(title.trim(), details.trim(), category.trim(), dueAt?.toString().orEmpty(), formatTaskReminderOffsets(reminderOffsets), priority.trim(), estimate.toIntOrNull() ?: 30, repeat.trim(), steps))
                         showAdd = false
                     }
                 }) { Text("Save task") }
