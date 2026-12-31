@@ -180,7 +180,20 @@ LaunchedEffect(Unit) {
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 rowModes.forEach { mode ->
                                     val active = selectedMode == mode
-                                    Surface(modifier = Modifier.weight(1f).clickable { selectedMode = mode }, shape = RoundedCornerShape(16.dp), color = if (active) Mint else Panel) {
+                                    Surface(
+    modifier = Modifier.weight(1f).clickable {
+        selectedMode = mode
+
+        kotlinx.coroutines.MainScope().launch {
+            try {
+                AvailabilityRepository.saveAvailability(mode)
+                availabilityError = ""
+            } catch (e: Exception) {
+                availabilityError = e.message
+                    ?: "Unable to save availability."
+            }
+        }
+    }, shape = RoundedCornerShape(16.dp), color = if (active) Mint else Panel) {
                                         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Icon(when (mode) {
                                                 "Available" -> Icons.Default.CheckCircle
