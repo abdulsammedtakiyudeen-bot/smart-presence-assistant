@@ -61,5 +61,6 @@ object AuthRepository {
         }) { filter { eq("id", id) } }
     }
     suspend fun signOut() { auth.signOut() }
+    fun currentUserId(): String? = auth.currentUserOrNull()?.id
     fun isLoggedIn(): Boolean = auth.currentSessionOrNull() != null
 }
