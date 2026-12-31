@@ -160,6 +160,25 @@ LaunchedEffect(Unit) {
                     Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(24.dp)).padding(20.dp)) {
                         Text("CURRENT PRESENCE", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                         Spacer(Modifier.height(12.dp))
+                        Button(
+    onClick = {
+        scope.launch {
+            try {
+                AvailabilityRepository.saveAvailability(
+                    mode = selectedMode,
+                    customMessage = customMessage
+                )
+                availabilityError = ""
+            } catch (e: Exception) {
+                availabilityError = e.message
+                    ?: "Unable to save custom message."
+            }
+        }
+    },
+    modifier = Modifier.fillMaxWidth()
+) {
+    Text("Save Custom Message")
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(12.dp).background(Mint, RoundedCornerShape(50)))
                             Spacer(Modifier.width(9.dp))
