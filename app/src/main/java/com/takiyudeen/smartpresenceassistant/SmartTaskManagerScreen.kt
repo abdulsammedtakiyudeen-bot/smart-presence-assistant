@@ -308,6 +308,26 @@ fun SmartTaskManagerScreen(
             items(visible, key = { it.id }) { task ->
                 Surface(color = TaskPanel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        if (filter == "Week") {
+                            val taskIndex = visible.indexOfFirst { it.id == task.id }
+                            fun dayStartFor(item: SmartTask): Long = Calendar.getInstance().apply {
+                                timeInMillis = dueTime(item) ?: now
+                                set(Calendar.HOUR_OF_DAY, 0)
+                                set(Calendar.MINUTE, 0)
+                                set(Calendar.SECOND, 0)
+                                set(Calendar.MILLISECOND, 0)
+                            }.timeInMillis
+                            val currentDay = dayStartFor(task)
+                            val previousDay = visible.getOrNull(taskIndex - 1)?.let(::dayStartFor)
+                            if (taskIndex == 0 || previousDay != currentDay) {
+                                Text(
+                                    DateFormat.getDateInstance(DateFormat.FULL).format(Date(currentDay)),
+                                    color = TaskMint,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(task.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
