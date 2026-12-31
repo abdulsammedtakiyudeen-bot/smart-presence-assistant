@@ -319,74 +319,75 @@ var returnAt by remember {
                     }
                 }
 
+                
                 item {
                     Column {
                         Text(
-                            item {
-    Column {
-        Text(
-            "Automatic return time",
-            color = Color.White,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold
-        )
+                            "Automatic return time",
+                            color = Color.White,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
+                        )
 
-        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(10.dp))
 
-        Text(
-            returnAt ?: "No return time selected",
-            color = Muted,
-            fontSize = 14.sp
-        )
+                        Text(
+                            returnAt ?: "No return time selected",
+                            color = Muted,
+                            fontSize = 14.sp
+                        )
 
-        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(12.dp))
 
-        Button(
-            onClick = {
-                val calendar = Calendar.getInstance()
+                        Button(
+                            onClick = {
+                                val calendar = Calendar.getInstance()
 
-                DatePickerDialog(
-                    context,
-                    { _, year, month, day ->
-                        calendar.set(year, month, day)
+                                DatePickerDialog(
+                                    context,
+                                    { _, year, month, day ->
+                                        calendar.set(year, month, day)
 
-                        TimePickerDialog(
-                            context,
-                            { _, hour, minute ->
-                                calendar.set(
-                                    Calendar.HOUR_OF_DAY,
-                                    hour
-                                )
-                                calendar.set(
-                                    Calendar.MINUTE,
-                                    minute
-                                )
+                                        TimePickerDialog(
+                                            context,
+                                            { _, hour, minute ->
+                                                calendar.set(
+                                                    Calendar.HOUR_OF_DAY,
+                                                    hour
+                                                )
+                                                calendar.set(
+                                                    Calendar.MINUTE,
+                                                    minute
+                                                )
 
-                                val formatted =
-                                    SimpleDateFormat(
-                                        "yyyy-MM-dd HH:mm",
-                                        Locale.getDefault()
-                                    ).format(calendar.time)
+                                                val formatted =
+                                                    SimpleDateFormat(
+                                                        "yyyy-MM-dd HH:mm",
+                                                        Locale.getDefault()
+                                                    ).format(calendar.time)
 
-                                returnAt = formatted
-
+                                                returnAt = formatted
+                                            },
+                                            calendar.get(Calendar.HOUR_OF_DAY),
+                                            calendar.get(Calendar.MINUTE),
+                                            false
+                                        ).show()
+                                    },
+                                    calendar.get(Calendar.YEAR),
+                                    calendar.get(Calendar.MONTH),
+                                    calendar.get(Calendar.DAY_OF_MONTH)
+                                ).show()
                             },
-                            calendar.get(Calendar.HOUR_OF_DAY),
-                            calendar.get(Calendar.MINUTE),
-                            false
-                        ).show()
-                    },
-                    calendar.get(Calendar.YEAR),
-                    calendar.get(Calendar.MONTH),
-                    calendar.get(Calendar.DAY_OF_MONTH)
-                ).show()
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Choose return date and time")
-        }
-    }
-                            }
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Choose return date and time")
+                        }
+                    }
+                }
+
+                item {
+                    Column {
+                        Text(
                             "Custom availability message",
                             color = Color.White,
                             fontSize = 18.sp,
