@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
 fun DashboardScreen(onSignOut: () -> Unit) {
     val scope = rememberCoroutineScope()
     var selectedMode by remember { mutableStateOf("Available") }
+    var customMessage by remember { mutableStateOf("") }
     var isLoadingAvailability by remember {
     mutableStateOf(true)
 }
@@ -94,6 +95,7 @@ LaunchedEffect(Unit) {
     try {
         val saved = AvailabilityRepository.loadMyAvailability()
         selectedMode = saved.mode
+        customMessage = saved.customMessage ?: ""
     } catch (e: Exception) {
         availabilityError = e.message ?: "Unable to load availability."
     } finally {
