@@ -340,73 +340,73 @@ var returnAt by remember {
 
                         Spacer(Modifier.height(12.dp))
 
-                        Button(
-                            onClick = {
-                                val calendar = Calendar.getInstance()
+                        
+                Button(
+                    onClick = {
+                        val calendar = Calendar.getInstance()
 
-                                DatePickerDialog(
+                        DatePickerDialog(
+                            context,
+                            { _, year, month, day ->
+                                calendar.set(year, month, day)
+
+                                TimePickerDialog(
                                     context,
-                                    { _, year, month, day ->
-                                        calendar.set(year, month, day)
+                                    { _, hour, minute ->
+                                        calendar.set(
+                                            Calendar.HOUR_OF_DAY,
+                                            hour
+                                        )
+                                        calendar.set(
+                                            Calendar.MINUTE,
+                                            minute
+                                        )
 
-                                        TimePickerDialog(
-                                            context,
-                                            { _, hour, minute ->
-                                                calendar.set(
-                                                    Calendar.HOUR_OF_DAY,
-                                                    hour
-                                                )
-                                                calendar.set(
-                                                    Calendar.MINUTE,
-                                                    minute
-                                                )
+                                        val formatted =
+                                            SimpleDateFormat(
+                                                "yyyy-MM-dd HH:mm",
+                                                Locale.getDefault()
+                                            ).format(calendar.time)
 
-                                                val formatted =
-                                                    SimpleDateFormat(
-                                                        "yyyy-MM-dd HH:mm",
-                                                        Locale.getDefault()
-                                                    ).format(calendar.time)
-
-                                                returnAt = formatted
-                                            },
-                                            calendar.get(Calendar.HOUR_OF_DAY),
-                                            calendar.get(Calendar.MINUTE),
-                                            false
-                                        ).show()
+                                        returnAt = formatted
                                     },
-                                    calendar.get(Calendar.YEAR),
-                                    calendar.get(Calendar.MONTH),
-                                    calendar.get(Calendar.DAY_OF_MONTH)
+                                    calendar.get(Calendar.HOUR_OF_DAY),
+                                    calendar.get(Calendar.MINUTE),
+                                    false
                                 ).show()
                             },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Choose return date and time")
-                            Spacer(Modifier.height(12.dp))
+                            calendar.get(Calendar.YEAR),
+                            calendar.get(Calendar.MONTH),
+                            calendar.get(Calendar.DAY_OF_MONTH)
+                        ).show()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Choose return date and time")
+                }
 
-Button(
-    onClick = {
-        scope.launch {
-            try {
-                AvailabilityRepository.saveAvailability(
-                    mode = selectedMode,
-                    customMessage = customMessage,
-                    returnAt = returnAt
-                )
-                availabilityError = ""
-            } catch (e: Exception) {
-                availabilityError = e.message
-                    ?: "Unable to save return time."
-            }
-        }
-    },
-    modifier = Modifier.fillMaxWidth(),
-    enabled = returnAt != null
-) {
-    Text("Save Return Time")
-}
+                Spacer(Modifier.height(12.dp))
+
+                Button(
+                    onClick = {
+                        scope.launch {
+                            try {
+                                AvailabilityRepository.saveAvailability(
+                                    mode = selectedMode,
+                                    customMessage = customMessage,
+                                    returnAt = returnAt
+                                )
+                                availabilityError = ""
+                            } catch (e: Exception) {
+                                availabilityError = e.message
+                                    ?: "Unable to save return time."
+                            }
                         }
-                    }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = returnAt != null
+                ) {
+                    Text("Save Return Time")
                 }
 
                 item {
