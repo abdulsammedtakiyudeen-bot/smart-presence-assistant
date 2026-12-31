@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
             }
 
             val scope = rememberCoroutineScope()
+            val context = LocalContext.current
 
             when {
                 passwordRecovery -> {
