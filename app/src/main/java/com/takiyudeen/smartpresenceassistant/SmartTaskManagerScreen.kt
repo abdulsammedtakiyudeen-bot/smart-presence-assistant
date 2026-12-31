@@ -108,7 +108,7 @@ fun SmartTaskManagerScreen(
     val activeTasks = tasks.count { !it.completed }
     val freeLimitReached = !isPremium && activeTasks >= 3
 
-    fun update(next: List<SmartTask>) {
+    LaunchedEffect(Unit) {\n        // Re-arm saved reminders whenever the task screen is opened.\n        TaskReminderManager.sync(context, tasks)\n    }\n\n    fun update(next: List<SmartTask>) {
         tasks = next
         SmartTaskStore.save(context, next)
         TaskReminderManager.sync(context, next)
