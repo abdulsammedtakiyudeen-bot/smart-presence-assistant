@@ -1,6 +1,10 @@
 package com.takiyudeen.smartpresenceassistant
 
 import android.content.Context
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import java.text.DateFormat
+import java.util.Calendar
 import org.json.JSONArray
 import org.json.JSONObject
 import androidx.compose.foundation.BorderStroke
@@ -106,6 +110,7 @@ fun SmartTaskManagerScreen(
     fun update(next: List<SmartTask>) {
         tasks = next
         SmartTaskStore.save(context, next)
+        TaskReminderManager.sync(context, next)
     }
 
     LazyColumn(
