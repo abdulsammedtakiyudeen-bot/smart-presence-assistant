@@ -46,24 +46,33 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         SupabaseClient.client.handleDeeplinks(intent)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4102)
+        }
         setContent {
             var loggedIn by remember { mutableStateOf(AuthRepository.isLoggedIn()) }
             var recovery by remember { mutableStateOf(intent.data?.getQueryParameter("type") == "recovery" || intent.data?.fragment?.contains("type=recovery") == true) }
             MaterialTheme(colorScheme = darkColorScheme(primary = Mint, background = Navy, surface = Panel, onSurface = Color.White)) {
                 when {
                     recovery -> ResetPasswordScreen { recovery = false; loggedIn = true }
-                    loggedIn -> PresenceApp { kotlinx.coroutines.MainScope().launch { AuthRepository.signOut(); loggedIn = false } }
+                    loggedIn -> PresenceApp(initialTab = if (intent.getBooleanExtra(EXTRA_OPEN_ACTIVITY_REPORT, false)) "Activity" else "Home") { kotlinx.coroutines.MainScope().launch { AuthRepository.signOut(); loggedIn = false } }
                     else -> AuthScreen { loggedIn = true }
                 }
             }
         }
     }
+
+    companion object {
+        const val EXTRA_OPEN_ACTIVITY_REPORT = "open_activity_report"
+    }
 }
 
 
 @Composable
-private fun PresenceApp(onSignOut: () -> Unit) {
-    var tab by remember { mutableStateOf("Home") }
+private fun PresenceApp(initialTab: String = "Home", onSignOut: () -> Unit) {
+    var tab by remember { mutableStateOf(initialTab) }
     var mode by remember { mutableStateOf("Available") }; var custom by remember { mutableStateOf("") }
     var returnAt by remember { mutableStateOf<String?>(null) }; var error by remember { mutableStateOf("") }
     val context = LocalContext.current; val scope = rememberCoroutineScope()
@@ -330,11 +339,31 @@ private fun ActivityScreen(mod: Modifier) {
     val context = LocalContext.current
     var rows by remember { mutableStateOf(PresenceLocalStore.history(context)) }
     Column(mod.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Activity history", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Text("Recent changes recorded on this device.", color = Muted)
+        Text("Activity & call reports", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text("A record of presence changes and call-screening events saved on this device.", color = Muted)
+        CardBox {
+            Text("Call report guide", color = Mint, fontWeight = FontWeight.Bold)
+            Text("Call entries show the caller information Android provided, your active presence mode and the screening action requested. Android call screening cannot confirm whether a call was ultimately answered, missed or ended.", color = Muted, fontSize = 12.sp)
+            Text("Tap a Smart Presence notification to open this report page.", color = Color.White, fontSize = 12.sp)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { rows = PresenceLocalStore.history(context) }, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Default.Refresh, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text("Refresh reports")
+            }
+            OutlinedButton(onClick = { context.getSharedPreferences("presence_local_store",0).edit().remove("history").apply(); rows = emptyList() }, modifier = Modifier.weight(1f)) {
+                Text("Clear history")
+            }
+        }
         if(rows.isEmpty()) Text("No activity recorded yet.", color = Muted)
-        rows.forEach { e -> CardBox { Text(e.title, color = Color.White, fontWeight = FontWeight.Bold); Text(e.detail, color = Muted); Text(e.time, color = Mint, fontSize = 11.sp) } }
-        OutlinedButton(onClick = { context.getSharedPreferences("presence_local_store",0).edit().remove("history").apply(); rows = emptyList() }) { Text("Clear history") }
+        rows.forEach { e ->
+            CardBox {
+                Text(e.title, color = Color.White, fontWeight = FontWeight.Bold)
+                Text(e.detail, color = Muted)
+                Text(e.time, color = Mint, fontSize = 11.sp)
+            }
+        }
     }
 }
 
