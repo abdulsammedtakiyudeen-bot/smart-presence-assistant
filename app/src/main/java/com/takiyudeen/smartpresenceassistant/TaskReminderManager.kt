@@ -36,6 +36,7 @@ object TaskReminderManager {
                 action = ACTION
                 putExtra("task_id", task.id)
                 putExtra("task_title", task.title)
+                putExtra("task_category", task.category)
             }
             val requestCode = task.id.hashCode()
             val pending = PendingIntent.getBroadcast(
@@ -77,7 +78,7 @@ object TaskReminderManager {
         prefs.edit().putStringSet(SCHEDULED_IDS, scheduled).apply()
     }
 
-    internal fun show(context: Context, title: String, notificationId: Int) {
+    internal fun show(context: Context, title: String, category: String, notificationId: Int) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(
@@ -92,10 +93,17 @@ object TaskReminderManager {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val categoryLower = category.lowercase()
+        val suggestedMode = when {
+            listOf("study", "revision", "exam", "assignment", "class").any { categoryLower.contains(it) } -> "Study"
+            listOf("meeting", "shift", "work").any { categoryLower.contains(it) } -> "Meeting"
+            else -> null
+        }
+        val message = if (suggestedMode == null) title else "$title · Consider switching to $suggestedMode mode."
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
             .setContentTitle("Task reminder")
-            .setContentText(title)
+            .setContentText(message)
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
@@ -109,6 +117,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
             TaskReminderManager.show(
                 context,
                 intent.getStringExtra("task_title") ?: "You have a task coming up.",
+                intent.getStringExtra("task_category").orEmpty(),
                 intent.getStringExtra("task_id")?.hashCode() ?: System.currentTimeMillis().toInt()
             )
         }
