@@ -20,6 +20,14 @@
                 <data android:scheme="smartpresence" android:host="auth-callback"/>
             </intent-filter>
         </activity>
+        <service
+            android:name=".SmartPresenceCallScreeningService"
+            android:permission="android.permission.BIND_SCREENING_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.telecom.CallScreeningService"/>
+            </intent-filter>
+        </service>
         <receiver android:name=".PresenceAlarmReceiver" android:exported="false"/>
         <receiver android:name=".BootRescheduleReceiver" android:enabled="true" android:exported="true">
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter>
