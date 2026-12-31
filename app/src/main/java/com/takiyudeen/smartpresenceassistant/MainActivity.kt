@@ -57,7 +57,11 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = darkColorScheme(primary = Mint, background = Navy, surface = Panel, onSurface = Color.White)) {
                 when {
                     recovery -> ResetPasswordScreen { recovery = false; loggedIn = true }
-                    loggedIn -> PresenceApp(initialTab = if (intent.getBooleanExtra(EXTRA_OPEN_ACTIVITY_REPORT, false)) "Activity" else "Home") { kotlinx.coroutines.MainScope().launch { AuthRepository.signOut(); loggedIn = false } }
+                    loggedIn -> PresenceApp(initialTab = when {
+                        intent.getBooleanExtra(EXTRA_OPEN_ACTIVITY_REPORT, false) -> "Activity"
+                        intent.getBooleanExtra(EXTRA_OPEN_TASKS, false) -> "Tasks"
+                        else -> "Home"
+                    }) { kotlinx.coroutines.MainScope().launch { AuthRepository.signOut(); loggedIn = false } }
                     else -> AuthScreen { loggedIn = true }
                 }
             }
@@ -66,6 +70,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_OPEN_ACTIVITY_REPORT = "open_activity_report"
+        const val EXTRA_OPEN_TASKS = "open_tasks"
     }
 }
 
