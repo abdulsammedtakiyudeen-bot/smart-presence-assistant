@@ -26,6 +26,8 @@ object DailyProductivityManager {
     private const val FOCUS_SOUND_ENABLED = "focus_sound_enabled"
     private const val FOCUS_TASK_ID = "focus_task_id"
     private const val FOCUS_TASK_TITLE = "focus_task_title"
+    private const val FOCUS_COUNT_DATE = "focus_count_date"
+    private const val FOCUS_COUNT = "focus_count"
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
 
@@ -76,7 +78,14 @@ object DailyProductivityManager {
         (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pending)
     }
 
+    fun focusSessionsToday(context: Context): Int {
+        val p = prefs(context)
+        return if (p.getString(FOCUS_COUNT_DATE, null) == todayKey()) p.getInt(FOCUS_COUNT, 0) else 0
+    }
+
     fun startFocus(context: Context, minutes: Int, focusMode: String, previousMode: String, taskId: String? = null, taskTitle: String? = null) {
+        val count = focusSessionsToday(context)
+        prefs(context).edit().putString(FOCUS_COUNT_DATE, todayKey()).putInt(FOCUS_COUNT, count + 1).apply()
         val endAt = System.currentTimeMillis() + minutes * 60_000L
         prefs(context).edit()
             .putLong(FOCUS_END, endAt)
