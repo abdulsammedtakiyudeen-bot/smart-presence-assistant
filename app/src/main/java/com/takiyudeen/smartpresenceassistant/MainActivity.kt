@@ -243,30 +243,85 @@ private fun DailyProductivitySection(mode: String, onMode: (String) -> Unit) {
 private fun ScheduleScreen(mod: Modifier) {
     val context = LocalContext.current
     var schedules by remember { mutableStateOf(PresenceLocalStore.schedules(context)) }
-    var title by remember { mutableStateOf("My schedule") }; var mode by remember { mutableStateOf("Study") }
-    var start by remember { mutableStateOf("09:00") }; var end by remember { mutableStateOf("11:00") }
-    var days by remember { mutableStateOf(setOf(2,3,4,5,6)) }; var note by remember { mutableStateOf("") }
+    var title by remember { mutableStateOf("My schedule") }
+    var mode by remember { mutableStateOf("Study") }
+    var start by remember { mutableStateOf("09:00") }
+    var end by remember { mutableStateOf("11:00") }
+    var days by remember { mutableStateOf(setOf(2,3,4,5,6)) }
+    var note by remember { mutableStateOf("") }
+    var expanded by remember { mutableStateOf(false) }
     val dayNames = listOf("Sun","Mon","Tue","Wed","Thu","Fri","Sat")
+    fun persist(rows: List<PresenceSchedule>) {
+        schedules = rows
+        PresenceLocalStore.saveSchedules(context, rows)
+        ScheduleAlarmManager.reconcile(context)
+    }
     Column(mod.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Schedules", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Text("Create repeating local schedules. They are stored on this device.", color = Muted)
-        OutlinedTextField(title, { title = it }, label = { Text("Schedule name") }, modifier = Modifier.fillMaxWidth())
-        var expanded by remember { mutableStateOf(false) }
-        Box { OutlinedButton(onClick = { expanded = true }) { Text("Presence: $mode") }; DropdownMenu(expanded, { expanded = false }) { listOf("Class","Study","Meeting","Rest","Available").forEach { DropdownMenuItem(text = { Text(it) }, onClick = { mode = it; expanded = false }) } } }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { val c=Calendar.getInstance(); TimePickerDialog(context,{ _,h,m -> start="%02d:%02d".format(h,m) },c.get(Calendar.HOUR_OF_DAY),c.get(Calendar.MINUTE),true).show() }, modifier = Modifier.weight(1f)) { Text("Start $start") }
-            OutlinedButton(onClick = { val c=Calendar.getInstance(); TimePickerDialog(context,{ _,h,m -> end="%02d:%02d".format(h,m) },c.get(Calendar.HOUR_OF_DAY),c.get(Calendar.MINUTE),true).show() }, modifier = Modifier.weight(1f)) { Text("End $end") }
+        Text("Intelligent schedules", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text("Repeat your availability automatically. If schedules overlap, the one that started most recently takes priority. Your previous presence is restored when all active schedules finish.", color = Muted)
+        CardBox {
+            Text("Create a recurring schedule", color = Mint, fontWeight = FontWeight.Bold)
+            OutlinedTextField(title, { title = it }, label = { Text("Schedule name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Box {
+                OutlinedButton(onClick = { expanded = true }) { Text("Presence: $mode") }
+                DropdownMenu(expanded, { expanded = false }) {
+                    listOf("Available","Class","Study","Meeting","Rest","Custom").forEach {
+                        DropdownMenuItem(text = { Text(it) }, onClick = { mode = it; expanded = false })
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {
+                    val c=Calendar.getInstance()
+                    TimePickerDialog(context,{ _,h,m -> start="%02d:%02d".format(h,m) },c.get(Calendar.HOUR_OF_DAY),c.get(Calendar.MINUTE),true).show()
+                }, modifier = Modifier.weight(1f)) { Text("Start $start") }
+                OutlinedButton(onClick = {
+                    val c=Calendar.getInstance()
+                    TimePickerDialog(context,{ _,h,m -> end="%02d:%02d".format(h,m) },c.get(Calendar.HOUR_OF_DAY),c.get(Calendar.MINUTE),true).show()
+                }, modifier = Modifier.weight(1f)) { Text("End $end") }
+            }
+            Text("Repeat on", color = Color.White, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                dayNames.forEachIndexed { i,d ->
+                    FilterChip(selected = (i+1) in days, onClick = {
+                        days = if ((i+1) in days) days - (i+1) else days + (i+1)
+                    }, label = { Text(d) })
+                }
+            }
+            Button(onClick = {
+                val a=start.split(":"); val b=end.split(":")
+                val sh=a[0].toInt(); val sm=a[1].toInt(); val eh=b[0].toInt(); val em=b[1].toInt()
+                if (days.isEmpty()) note = "Choose at least one day."
+                else {
+                    val row=PresenceSchedule(System.currentTimeMillis(),title.ifBlank { "My schedule" },mode,days,sh,sm,eh,em,true)
+                    persist(schedules + row)
+                    note = "Schedule saved. The next start or end is now armed."
+                    PresenceLocalStore.addHistory(context,"Schedule created","${row.title} · $mode")
+                }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Save schedule") }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { dayNames.forEachIndexed { i,d -> FilterChip(selected = (i+1) in days, onClick = { days = if((i+1) in days) days - (i+1) else days + (i+1) }, label = { Text(d) }) } }
-        Button(onClick = {
-            fun parse(s:String)=s.split(":").let { it[0].toInt() to it[1].toInt() }
-            val (sh,sm)=parse(start); val (eh,em)=parse(end)
-            if(days.isEmpty() || (sh*60+sm)==(eh*60+em)) note = "Choose at least one day and a valid time range."
-            else { schedules = schedules + PresenceSchedule(System.currentTimeMillis(), title.ifBlank { "My schedule" }, mode, days, sh, sm, eh, em, true); PresenceLocalStore.saveSchedules(context,schedules); ScheduleAlarmManager.armNext(context); note = "Schedule saved on this device."; PresenceLocalStore.addHistory(context,"Schedule created","$title · $mode") }
-        }, modifier = Modifier.fillMaxWidth()) { Text("Add schedule") }
-        if(note.isNotBlank()) Text(note, color = Mint)
-        HorizontalDivider(color = Muted)
-        schedules.forEach { s -> CardBox { Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(s.title, color = Color.White, fontWeight = FontWeight.Bold); Text("${s.mode} · ${s.days.sorted().joinToString { dayNames[it-1] }} · %02d:%02d–%02d:%02d".format(s.startHour,s.startMinute,s.endHour,s.endMinute), color = Muted) }; TextButton(onClick = { schedules = schedules.filterNot { it.id == s.id }; PresenceLocalStore.saveSchedules(context,schedules); note = "Schedule removed." }) { Text("Remove", color = Mint) } } } }
+        if (note.isNotBlank()) Text(note, color = Mint)
+        Text("Your schedules", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        if (schedules.isEmpty()) Text("No schedules created yet.", color = Muted)
+        schedules.forEach { s ->
+            CardBox {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(s.title, color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("${s.mode} · ${s.days.sorted().joinToString { dayNames[it-1] }}", color = Muted)
+                        Text("%02d:%02d–%02d:%02d".format(s.startHour,s.startMinute,s.endHour,s.endMinute) + if (s.endHour*60+s.endMinute <= s.startHour*60+s.startMinute) " (next day end)" else "", color = Muted, fontSize = 12.sp)
+                    }
+                    Switch(checked=s.enabled,onCheckedChange={ enabled ->
+                        persist(schedules.map { if(it.id==s.id) it.copy(enabled=enabled) else it })
+                        note = if(enabled) "Schedule enabled." else "Schedule paused."
+                    })
+                }
+                OutlinedButton(onClick = {
+                    persist(schedules.filterNot { it.id == s.id })
+                    note = "Schedule removed and alarms recalculated."
+                }, modifier = Modifier.fillMaxWidth()) { Text("Remove schedule") }
+            }
+        }
     }
 }
 
