@@ -40,6 +40,16 @@ object AuthRepository {
         val id = auth.currentUserOrNull()?.id ?: error("Please sign in first.")
         return SupabaseClient.client.from("profiles").select { filter { eq("id", id) } }.decodeSingle()
     }
+    suspend fun uploadMyAvatar(bytes: ByteArray): UserProfile {
+        require(bytes.isNotEmpty()) { "The selected image is empty." }
+        require(bytes.size <= 5 * 1024 * 1024) { "Choose a profile photo smaller than 5 MB." }
+        val id = auth.currentUserOrNull()?.id ?: error("Please sign in first.")
+        val path = "$id/avatar.jpg"
+        SupabaseClient.client.storage.from("avatars").upload(path, bytes) { upsert = true }
+        val url = SupabaseClient.client.storage.from("avatars").publicUrl(path) + "?v=" + System.currentTimeMillis()
+        SupabaseClient.client.from("profiles").update({ set("avatar_url", url) }) { filter { eq("id", id) } }
+        return loadMyProfile()
+    }
     suspend fun updateMyProfile(displayName: String, phoneNumber: String, profession: String, bio: String) {
         val id = auth.currentUserOrNull()?.id ?: error("Please sign in first.")
         SupabaseClient.client.from("profiles").update({
