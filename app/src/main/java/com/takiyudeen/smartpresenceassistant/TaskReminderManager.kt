@@ -47,6 +47,7 @@ object TaskReminderManager {
                         putExtra("task_id", task.id)
                         putExtra("task_title", task.title)
                         putExtra("task_category", task.category)
+                        putExtra("task_stage", offset.toString())
                     }
                     val pending = PendingIntent.getBroadcast(
                         appContext,
@@ -132,7 +133,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
                 context,
                 intent.getStringExtra("task_title") ?: "You have a task coming up.",
                 intent.getStringExtra("task_category").orEmpty(),
-                intent.getStringExtra("task_id")?.hashCode() ?: System.currentTimeMillis().toInt()
+                (intent.getStringExtra("task_id").orEmpty() + ":" + intent.getStringExtra("task_stage").orEmpty()).hashCode()
             )
         }
     }
