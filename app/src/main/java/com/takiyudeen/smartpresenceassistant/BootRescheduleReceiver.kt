@@ -19,7 +19,7 @@ class BootRescheduleReceiver : BroadcastReceiver() {
 
                 Log.d(
                     "BootRescheduleReceiver",
-                    "Presence schedules restored successfully."
+                    "Presence and task reminders restored successfully."
                 )
             } catch (exception: Exception) {
                 Log.e(
