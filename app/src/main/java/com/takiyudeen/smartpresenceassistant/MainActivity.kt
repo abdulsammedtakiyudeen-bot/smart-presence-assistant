@@ -23,8 +23,6 @@ import kotlinx.coroutines.launch
 import io.github.jan.supabase.auth.handleDeeplinks
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
-import java.text.SimpleDateFormat
-import java.util.Locale
 import androidx.compose.ui.platform.LocalContext
 import java.util.Calendar
 import java.util.Date
