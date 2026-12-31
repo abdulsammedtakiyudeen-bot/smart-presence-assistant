@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun PresenceApp(initialTab: String = "Home", onSignOut: () -> Unit) {
     var tab by remember { mutableStateOf(initialTab) }
+    var taskToFocus by remember { mutableStateOf<SmartTask?>(null) }
     var mode by remember { mutableStateOf("Available") }; var custom by remember { mutableStateOf("") }
     var returnAt by remember { mutableStateOf<String?>(null) }; var error by remember { mutableStateOf("") }
     val context = LocalContext.current; val scope = rememberCoroutineScope()
@@ -85,8 +86,8 @@ private fun PresenceApp(initialTab: String = "Home", onSignOut: () -> Unit) {
         }
     }) { pad ->
         when(tab) {
-            "Home" -> HomeScreen(Modifier.padding(pad), mode, { new -> mode = new; CallAssistantStore.setActiveMode(context, new); scope.launch { runCatching { AvailabilityRepository.saveAvailability(new, custom, returnAt); AvailabilityReturnManager.schedule(context, returnAt) }.onFailure { error = it.message ?: "Save failed" }; PresenceLocalStore.addHistory(context, "Presence changed", "Changed to $new") } }, custom, { custom = it }, returnAt, { returnAt = it }, error, { scope.launch { runCatching { AvailabilityRepository.saveAvailability(mode, custom, returnAt); AvailabilityReturnManager.schedule(context, returnAt) }.onSuccess { error = "Saved successfully." }.onFailure { error = it.message ?: "Save failed." } } }, onSignOut)
-            "Tasks" -> SmartTaskManagerScreen(Modifier.padding(pad), isPremium = false, onOpenPremium = { tab = "Premium" }, onStartFocus = { tab = "Home" })
+            "Home" -> HomeScreen(Modifier.padding(pad), mode, { new -> mode = new; CallAssistantStore.setActiveMode(context, new); scope.launch { runCatching { AvailabilityRepository.saveAvailability(new, custom, returnAt); AvailabilityReturnManager.schedule(context, returnAt) }.onFailure { error = it.message ?: "Save failed" }; PresenceLocalStore.addHistory(context, "Presence changed", "Changed to $new") } }, custom, { custom = it }, returnAt, { returnAt = it }, error, { scope.launch { runCatching { AvailabilityRepository.saveAvailability(mode, custom, returnAt); AvailabilityReturnManager.schedule(context, returnAt) }.onSuccess { error = "Saved successfully." }.onFailure { error = it.message ?: "Save failed." } } }, onSignOut, taskToFocus, { taskToFocus = null })
+            "Tasks" -> SmartTaskManagerScreen(Modifier.padding(pad), isPremium = false, onOpenPremium = { tab = "Premium" }, onStartFocus = { task -> taskToFocus = task; tab = "Home" })
             "Schedule" -> ScheduleScreen(Modifier.padding(pad))
             "Activity" -> ActivityScreen(Modifier.padding(pad))
             "Profile" -> ProfileScreen(Modifier.padding(pad), onOpenSettings = { tab = "Settings" }, onOpenPremium = { tab = "Premium" }, onSignOut = onSignOut)
@@ -97,7 +98,7 @@ private fun PresenceApp(initialTab: String = "Home", onSignOut: () -> Unit) {
 }
 
 @Composable
-private fun HomeScreen(mod: Modifier, mode: String, onMode: (String)->Unit, custom: String, onCustom: (String)->Unit, returnAt: String?, onReturn: (String)->Unit, error: String, onSave: ()->Unit, onSignOut: ()->Unit) {
+private fun HomeScreen(mod: Modifier, mode: String, onMode: (String)->Unit, custom: String, onCustom: (String)->Unit, returnAt: String?, onReturn: (String)->Unit, error: String, onSave: ()->Unit, onSignOut: ()->Unit, taskToFocus: SmartTask?, onTaskFocusStarted: () -> Unit) {
     val context = LocalContext.current
     var profile by remember { mutableStateOf<UserProfile?>(null) }
     LaunchedEffect(Unit) { runCatching { AuthRepository.loadMyProfile() }.onSuccess { profile = it } }
@@ -116,7 +117,7 @@ private fun HomeScreen(mod: Modifier, mode: String, onMode: (String)->Unit, cust
         item { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { if (!profile?.avatarUrl.isNullOrBlank()) { AsyncImage(model = profile?.avatarUrl, contentDescription = "Profile photo", modifier = Modifier.size(54.dp).clip(RoundedCornerShape(27.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop) } else { Surface(modifier = Modifier.size(54.dp), shape = RoundedCornerShape(27.dp), color = Panel, border = BorderStroke(1.dp, Mint.copy(alpha = 0.5f))) { Box(contentAlignment = Alignment.Center) { Text(greetingName.take(1).uppercase(), color = Mint, fontSize = 22.sp, fontWeight = FontWeight.Bold) } } }; Column(Modifier.weight(1f)) { Text("Hi $greetingName,", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold); Text("Your time, respected.", color = Muted, fontSize = 13.sp) }; Icon(Icons.Default.VerifiedUser, contentDescription = "Smart Presence Assistant", tint = Mint) } }
         item { CardBox { Text("CURRENT PRESENCE", color = Muted, fontSize = 11.sp); Text(mode, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold); Text(if(mode == "Available") "You're open to calls and messages." else "Your selected presence is active.", color = Muted) } }
         item { Text("Choose your mode", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
-        item { DailyProductivitySection(mode, onMode) }
+        item { DailyProductivitySection(mode, onMode, taskToFocus, onTaskFocusStarted) }
         item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { modes.chunked(2).forEach { pair -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { pair.forEach { m -> Surface(Modifier.weight(1f).clickable { onMode(m) }, color = if(mode == m) Mint else Panel, shape = RoundedCornerShape(14.dp)) { Text(m, color = if(mode == m) Navy else Color.White, modifier = Modifier.padding(17.dp), fontWeight = FontWeight.SemiBold) } }; if(pair.size == 1) Spacer(Modifier.weight(1f)) } } } }
         item { Text("Custom message", color = Color.White, fontWeight = FontWeight.Bold); OutlinedTextField(custom, onCustom, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Add a message people can see") }, minLines = 2) }
         item { Text("Automatic return", color = Color.White, fontWeight = FontWeight.Bold); Text(returnAt ?: "No return time set", color = Muted); if (!returnAt.isNullOrBlank()) Text(if (returnSeconds > 0L) "Returns to Available in %02d:%02d:%02d".format(returnSeconds / 3600L, (returnSeconds % 3600L) / 60L, returnSeconds % 60L) else "Return time reached. Save or refresh your presence.", color = Mint, fontWeight = FontWeight.SemiBold); Button(onClick = { val c = Calendar.getInstance(); DatePickerDialog(context, { _, y, mo, d -> c.set(y,mo,d); TimePickerDialog(context,{ _, h, mi -> c.set(Calendar.HOUR_OF_DAY,h); c.set(Calendar.MINUTE,mi); onReturn(c.time.toInstant().toString()) },c.get(Calendar.HOUR_OF_DAY),c.get(Calendar.MINUTE),false).show() },c.get(Calendar.YEAR),c.get(Calendar.MONTH),c.get(Calendar.DAY_OF_MONTH)).show() }, modifier = Modifier.fillMaxWidth()) { Text("Choose return date and time") } }
@@ -127,7 +128,7 @@ private fun HomeScreen(mod: Modifier, mode: String, onMode: (String)->Unit, cust
 }
 
 @Composable
-private fun DailyProductivitySection(mode: String, onMode: (String) -> Unit) {
+private fun DailyProductivitySection(mode: String, onMode: (String) -> Unit, taskToFocus: SmartTask?, onTaskFocusStarted: () -> Unit) {
     val context = LocalContext.current
     val reminderEnabled = remember { mutableStateOf(DailyProductivityManager.reminderEnabled(context)) }
     var reminderHour by remember { mutableIntStateOf(DailyProductivityManager.reminderHour(context)) }
@@ -142,6 +143,7 @@ private fun DailyProductivitySection(mode: String, onMode: (String) -> Unit) {
     ) }
     var status by remember { mutableStateOf("") }
     var soundEnabled by remember { mutableStateOf(DailyProductivityManager.focusSoundEnabled(context)) }
+    var associatedTask by remember { mutableStateOf(DailyProductivityManager.focusTaskTitle(context)) }
     val running = endAt > System.currentTimeMillis()
 
     LaunchedEffect(Unit) {
@@ -158,6 +160,7 @@ private fun DailyProductivitySection(mode: String, onMode: (String) -> Unit) {
             previousMode = DailyProductivityManager.previousMode(context)
             focusMode = DailyProductivityManager.focusMode(context)
             minutes = DailyProductivityManager.focusMinutes(context)
+            associatedTask = DailyProductivityManager.focusTaskTitle(context)
         }
     }
 
@@ -176,7 +179,8 @@ private fun DailyProductivitySection(mode: String, onMode: (String) -> Unit) {
             onMode(restore)
             endAt = 0L
             secondsLeft = minutes * 60
-            status = "Session complete. Previous presence restored."
+            status = "Session complete. Previous presence restored." + (associatedTask?.let { " Task: $it." } ?: "")
+            associatedTask = null
         }
     }
 
@@ -220,6 +224,8 @@ private fun DailyProductivitySection(mode: String, onMode: (String) -> Unit) {
 
         HorizontalDivider(color = Muted.copy(alpha = 0.35f))
         Text("Focus session timer", color = Color.White, fontWeight = FontWeight.SemiBold)
+        if (running && !associatedTask.isNullOrBlank()) Text("Focusing on: $associatedTask", color = Mint, fontWeight = FontWeight.SemiBold)
+        else if (!running && taskToFocus != null) Text("Ready to focus on: ${taskToFocus.title}", color = Mint, fontWeight = FontWeight.SemiBold)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Countdown sounds", color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -247,7 +253,9 @@ private fun DailyProductivitySection(mode: String, onMode: (String) -> Unit) {
                 previousMode = mode
                 secondsLeft = minutes * 60
                 endAt = System.currentTimeMillis() + minutes * 60_000L
-                DailyProductivityManager.startFocus(context, minutes, focusMode, previousMode)
+                DailyProductivityManager.startFocus(context, minutes, focusMode, previousMode, taskToFocus?.id, taskToFocus?.title)
+                associatedTask = taskToFocus?.title
+                onTaskFocusStarted()
                 onMode(focusMode)
                 PresenceLocalStore.addHistory(context, "Focus session started", "$minutes minutes · $focusMode")
                 status = "Focus session started. It will continue if you close the app."
@@ -257,7 +265,8 @@ private fun DailyProductivitySection(mode: String, onMode: (String) -> Unit) {
                 endAt = 0L
                 secondsLeft = minutes * 60
                 onMode(previousMode)
-                status = "Stopped. Previous presence restored."
+                status = "Stopped. Previous presence restored." + (associatedTask?.let { " Focus on $it was interrupted." } ?: "")
+                associatedTask = null
                 PresenceLocalStore.addHistory(context, "Focus session stopped", "Previous presence restored")
             }, modifier = Modifier.weight(1f)) { Text("Stop & restore") }
         }
