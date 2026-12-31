@@ -2,12 +2,16 @@ package com.takiyudeen.smartpresenceassistant
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
+import android.app.role.RoleManager
+import android.os.Build
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -60,7 +64,7 @@ private fun PresenceApp(onSignOut: () -> Unit) {
     var mode by remember { mutableStateOf("Available") }; var custom by remember { mutableStateOf("") }
     var returnAt by remember { mutableStateOf<String?>(null) }; var error by remember { mutableStateOf("") }
     val context = LocalContext.current; val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { runCatching { AvailabilityRepository.loadMyAvailability() }.onSuccess { mode = it.mode; custom = it.customMessage.orEmpty(); returnAt = it.returnAt }.onFailure { error = it.message ?: "Could not load your presence." } }
+    LaunchedEffect(Unit) { runCatching { AvailabilityRepository.loadMyAvailability() }.onSuccess { mode = it.mode; CallAssistantStore.setActiveMode(context, it.mode); custom = it.customMessage.orEmpty(); returnAt = it.returnAt }.onFailure { error = it.message ?: "Could not load your presence." } }
     Scaffold(containerColor = Navy, bottomBar = {
         NavigationBar(containerColor = Panel) {
             listOf("Home" to Icons.Default.Home, "Schedule" to Icons.Default.CalendarMonth, "Activity" to Icons.Default.History, "Settings" to Icons.Default.Settings).forEach { (label, icon) ->
@@ -69,7 +73,7 @@ private fun PresenceApp(onSignOut: () -> Unit) {
         }
     }) { pad ->
         when(tab) {
-            "Home" -> HomeScreen(Modifier.padding(pad), mode, { new -> mode = new; scope.launch { runCatching { AvailabilityRepository.saveAvailability(new, custom, returnAt) }.onFailure { error = it.message ?: "Save failed" }; PresenceLocalStore.addHistory(context, "Presence changed", "Changed to $new") } }, custom, { custom = it }, returnAt, { returnAt = it }, error, { scope.launch { runCatching { AvailabilityRepository.saveAvailability(mode, custom, returnAt) }.onSuccess { error = "Saved successfully." }.onFailure { error = it.message ?: "Save failed." } } }, onSignOut)
+            "Home" -> HomeScreen(Modifier.padding(pad), mode, { new -> mode = new; CallAssistantStore.setActiveMode(context, new); scope.launch { runCatching { AvailabilityRepository.saveAvailability(new, custom, returnAt) }.onFailure { error = it.message ?: "Save failed" }; PresenceLocalStore.addHistory(context, "Presence changed", "Changed to $new") } }, custom, { custom = it }, returnAt, { returnAt = it }, error, { scope.launch { runCatching { AvailabilityRepository.saveAvailability(mode, custom, returnAt) }.onSuccess { error = "Saved successfully." }.onFailure { error = it.message ?: "Save failed." } } }, onSignOut)
             "Schedule" -> ScheduleScreen(Modifier.padding(pad))
             "Activity" -> ActivityScreen(Modifier.padding(pad))
             else -> SettingsScreen(Modifier.padding(pad), onSignOut)
@@ -150,10 +154,163 @@ private fun SettingsScreen(mod: Modifier, onSignOut: ()->Unit) {
         item { Text("Settings", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
         item { CardBox { Text("My profile", color = Mint, fontWeight = FontWeight.Bold); OutlinedTextField(name,{name=it},label={Text("Display name")},modifier=Modifier.fillMaxWidth()); OutlinedTextField(phone,{phone=it},label={Text("Phone number")},modifier=Modifier.fillMaxWidth()); OutlinedTextField(profession,{profession=it},label={Text("Profession")},modifier=Modifier.fillMaxWidth()); OutlinedTextField(bio,{bio=it},label={Text("About me")},modifier=Modifier.fillMaxWidth(),minLines=2); Button(enabled=!busy,onClick={scope.launch { busy=true; runCatching { AuthRepository.updateMyProfile(name,phone,profession,bio) }.onSuccess { msg="Profile saved." }.onFailure { msg=it.message ?: "Save failed" }; busy=false }}) { Text(if(busy) "Saving…" else "Save profile") }; Text(msg,color=Mint) } }
         item { CardBox { Text("Permissions & Android settings", color=Mint, fontWeight=FontWeight.Bold); Text("Notifications",color=Color.White); Text("Allow notifications so the app can inform you when scheduled presence changes.",color=Muted); Button(onClick={ context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,context.packageName)) }) { Text("Open notification settings") }; Text("Exact alarms",color=Color.White); Text("Some Android versions require you to allow alarms in system settings.",color=Muted); Button(onClick={ if(android.os.Build.VERSION.SDK_INT>=31) context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:"+context.packageName))) }) { Text("Open alarm permission settings") } } }
+        item { CallAssistantSettingsSection() }
         item { CardBox { Text("Premium",color=Mint,fontWeight=FontWeight.Bold); Text("$1.50/month or $18/year · 3-day trial for eligible new accounts",color=Color.White); Text("Purchases are not enabled in this build. A secure server-side checkout and verified entitlement flow must be connected before accepting payments.",color=Muted) } }
         item { CardBox { Text("Call and message features",color=Mint,fontWeight=FontWeight.Bold); Text("Android controls call screening and default messaging roles. This build does not silently reject calls, send SMS, or bypass system permissions.",color=Muted) } }
         item { CardBox { Text("About Smart Presence Assistant",color=Mint,fontWeight=FontWeight.Bold); Text("A calmer way to communicate your availability.",color=Color.White); Text("Created by Nexus Technologies.",color=Muted); Text("Version 1.1.0",color=Muted) } }
         item { OutlinedButton(onClick=onSignOut,modifier=Modifier.fillMaxWidth()) { Text("Sign out") } }
+    }
+}
+
+
+@Composable
+private fun CallAssistantSettingsSection() {
+    val context = LocalContext.current
+    val roleManager = if (Build.VERSION.SDK_INT >= 29) {
+        context.getSystemService(RoleManager::class.java)
+    } else null
+
+    var roleHeld by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT >= 29 &&
+                roleManager?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true
+        )
+    }
+    var enabled by remember { mutableStateOf(CallAssistantStore.isScreeningEnabled(context)) }
+    var action by remember { mutableStateOf(CallAssistantStore.screeningAction(context)) }
+    var followUpMessage by remember { mutableStateOf(CallAssistantStore.followUpMessage(context)) }
+    var automaticSmsPreference by remember { mutableStateOf(CallAssistantStore.wantsAutomaticSms(context)) }
+    var status by remember { mutableStateOf("") }
+
+    val roleLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        roleHeld = Build.VERSION.SDK_INT >= 29 &&
+            roleManager?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true
+        if (roleHeld) {
+            enabled = true
+            CallAssistantStore.setScreeningEnabled(context, true)
+            status = "Call-screening access granted. Screening is enabled."
+        } else {
+            enabled = false
+            CallAssistantStore.setScreeningEnabled(context, false)
+            status = "Call-screening access was not granted. Nothing will be screened."
+        }
+    }
+
+    fun requestScreeningRole() {
+        if (Build.VERSION.SDK_INT < 29 || roleManager == null ||
+            !roleManager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)
+        ) {
+            status = "Call screening requires a supported Android version and device."
+            return
+        }
+        roleLauncher.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
+    }
+
+    CardBox {
+        Text("Call Assistant", color = Mint, fontWeight = FontWeight.Bold)
+        Text(
+            "When your presence is not Available, Android can let Smart Presence Assistant silence or reject incoming calls after you grant the call-screening role.",
+            color = Muted
+        )
+
+        Text(
+            if (roleHeld) "Android call-screening role: granted"
+            else "Android call-screening role: not granted",
+            color = if (roleHeld) Mint else Color.White,
+            fontWeight = FontWeight.SemiBold
+        )
+        Button(onClick = { requestScreeningRole() }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (roleHeld) "Review call-screening app setting" else "Set as call-screening app")
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Enable call screening", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text("Only applies while your saved presence is not Available.", color = Muted, fontSize = 12.sp)
+            }
+            Switch(
+                checked = enabled && roleHeld,
+                onCheckedChange = { checked ->
+                    if (!checked) {
+                        enabled = false
+                        CallAssistantStore.setScreeningEnabled(context, false)
+                        status = "Call screening is switched off."
+                    } else if (roleHeld) {
+                        enabled = true
+                        CallAssistantStore.setScreeningEnabled(context, true)
+                        status = "Call screening is enabled."
+                    } else {
+                        requestScreeningRole()
+                    }
+                },
+                enabled = Build.VERSION.SDK_INT >= 29
+            )
+        }
+
+        Text("When a call arrives", color = Color.White, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = action == "SILENCE",
+                onClick = {
+                    action = "SILENCE"
+                    CallAssistantStore.setScreeningAction(context, action)
+                },
+                label = { Text("Silence ringtone") }
+            )
+            FilterChip(
+                selected = action == "REJECT",
+                onClick = {
+                    action = "REJECT"
+                    CallAssistantStore.setScreeningAction(context, action)
+                },
+                label = { Text("Reject call") }
+            )
+        }
+
+        Text("Follow-up message template", color = Color.White, fontWeight = FontWeight.SemiBold)
+        OutlinedTextField(
+            value = followUpMessage,
+            onValueChange = { followUpMessage = it },
+            modifier = Modifier.fillMaxWidth(),
+            minLines = 2,
+            label = { Text("Message to use later") }
+        )
+        Button(
+            onClick = {
+                CallAssistantStore.setFollowUpMessage(context, followUpMessage.trim())
+                status = "Follow-up message template saved on this device."
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Save message template")
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Prefer automatic follow-up SMS", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Saves your preference only. Automatic SMS is not active in this version.",
+                    color = Muted,
+                    fontSize = 12.sp
+                )
+            }
+            Switch(
+                checked = automaticSmsPreference,
+                onCheckedChange = {
+                    automaticSmsPreference = it
+                    CallAssistantStore.setWantsAutomaticSms(context, it)
+                }
+            )
+        }
+
+        Text(
+            "Call-screening events can record the caller information Android provides and the action requested. They do not confirm that the call ended, was answered, or was missed. Follow-up SMS sending is not implemented; this screen does not send messages.",
+            color = Muted,
+            fontSize = 12.sp
+        )
+        if (status.isNotBlank()) Text(status, color = Mint, fontSize = 12.sp)
     }
 }
 
