@@ -54,38 +54,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun AuthScreen(onAuthenticated: () -> Unit) {
-    var page by remember { mutableStateOf("login") }
-    var name by remember { mutableStateOf("") }; var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }; var message by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }; var resend by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    Column(Modifier.fillMaxSize().background(Navy).padding(24.dp), verticalArrangement = Arrangement.Center) {
-        Text("SMART PRESENCE", color = Mint, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-        Text("Your time, respected.", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(22.dp))
-        if (page == "signup") OutlinedTextField(name, { name = it }, label = { Text("Full name") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(email, { email = it }, label = { Text("Email address") }, modifier = Modifier.fillMaxWidth())
-        if (page != "forgot") OutlinedTextField(password, { password = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-        if (message.isNotBlank()) Text(message, color = Mint, modifier = Modifier.padding(vertical = 10.dp))
-        Button(onClick = {
-            scope.launch {
-                busy = true; message = ""
-                try {
-                    when(page) {
-                        "signup" -> { AuthRepository.signUp(name, email, password); resend = true; page = "login"; password = ""; message = "Account created. Check your email to verify it." }
-                        "forgot" -> { AuthRepository.forgotPassword(email); message = "If the account exists, recovery instructions have been sent." }
-                        else -> { AuthRepository.signIn(email, password); onAuthenticated() }
-                    }
-                } catch(e: Exception) { message = e.message ?: "Something went wrong." } finally { busy = false }
-            }
-        }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if(busy) "Please wait…" else when(page) { "signup" -> "Create account"; "forgot" -> "Send recovery email"; else -> "Log in" }) }
-        if (resend && page == "login") TextButton(onClick = { scope.launch { runCatching { AuthRepository.resendVerification(email) }.onSuccess { message = "Verification email requested." }.onFailure { message = it.message ?: "Unable to resend." } } }) { Text("Resend verification email") }
-        TextButton(onClick = { page = if(page == "login") "signup" else "login"; message = "" }) { Text(if(page == "login") "Create a new account" else "Back to login") }
-        if(page == "login") TextButton(onClick = { page = "forgot"; message = "" }) { Text("Forgot password?") }
-        Spacer(Modifier.height(24.dp)); Text("Powered by Nexus Technologies", color = Muted, fontSize = 12.sp)
-    }
-}
+
 
 @Composable
 private fun ResetPasswordScreen(onDone: () -> Unit) {
