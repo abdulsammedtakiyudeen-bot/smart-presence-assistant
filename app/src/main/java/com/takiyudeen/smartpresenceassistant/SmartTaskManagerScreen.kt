@@ -35,6 +35,8 @@ enum class TaskAudience(val label: String) {
     STUDENT("Student"), WORKER("Worker"), PERSONAL("Personal"), OTHER("Other")
 }
 
+data class TaskSubtask(val id: String, val title: String, val completed: Boolean = false)
+
 data class SmartTask(
     val id: String,
     val title: String,
@@ -46,7 +48,7 @@ data class SmartTask(
     val estimateMinutes: Int,
     val repeat: String,
     val completed: Boolean,
-    val subtasks: List<String> = emptyList()
+    val subtasks: List<TaskSubtask> = emptyList()
 )
 
 object SmartTaskStore {
@@ -73,7 +75,16 @@ object SmartTaskStore {
             SmartTask(o.getString("id"), o.getString("title"), o.optString("details"), o.optString("category"),
                 o.optString("dueLabel"), o.optString("reminder"), o.optString("priority", "Normal"),
                 o.optInt("estimateMinutes", 30), o.optString("repeat", "Never"), o.optBoolean("completed"),
-                (0 until (o.optJSONArray("subtasks")?.length() ?: 0)).mapNotNull { index -> o.optJSONArray("subtasks")?.optString(index)?.takeIf { it.isNotBlank() } })
+                (0 until (o.optJSONArray("subtasks")?.length() ?: 0)).mapNotNull { index ->
+                    val item = o.optJSONArray("subtasks")?.opt(index)
+                    when (item) {
+                        is JSONObject -> item.optString("title").takeIf { it.isNotBlank() }?.let {
+                            TaskSubtask(item.optString("id", UUID.randomUUID().toString()), it, item.optBoolean("completed"))
+                        }
+                        is String -> item.takeIf { it.isNotBlank() }?.let { TaskSubtask(UUID.randomUUID().toString(), it) }
+                        else -> null
+                    }
+                })
         }
     }.getOrDefault(emptyList())
 
@@ -84,13 +95,13 @@ object SmartTaskStore {
                 .put("category", t.category).put("dueLabel", t.dueLabel).put("reminder", t.reminder)
                 .put("priority", t.priority).put("estimateMinutes", t.estimateMinutes)
                 .put("repeat", t.repeat).put("completed", t.completed)
-                .put("subtasks", JSONArray().apply { t.subtasks.forEach { put(it) } }))
+                .put("subtasks", JSONArray().apply { t.subtasks.forEach { step -> put(JSONObject().put("id", step.id).put("title", step.title).put("completed", step.completed)) } }))
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(TASKS, json.toString()).apply()
     }
 
     fun newTask(title: String, details: String, category: String, due: String, reminder: String,
-                priority: String, estimate: Int, repeat: String, subtasks: List<String> = emptyList()) =
+                priority: String, estimate: Int, repeat: String, subtasks: List<TaskSubtask> = emptyList()) =
         SmartTask(UUID.randomUUID().toString(), title, details, category, due, reminder, priority, estimate, repeat, false, subtasks)
 }
 
@@ -218,7 +229,7 @@ fun SmartTaskManagerScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("Today", "Upcoming").forEach { label ->
+                        listOf("Today", "Week", "Upcoming").forEach { label ->
                             FilterChip(selected = filter == label, onClick = { filter = label }, label = { Text(label) })
                         }
                     }
@@ -259,6 +270,7 @@ fun SmartTaskManagerScreen(
                 val due = dueTime(task)
                 return when (filter) {
                     "Today" -> due != null && due >= now && due < startOfTomorrow
+                    "Week" -> due != null && due >= now && due < startOfToday + 7L * 24L * 60L * 60L * 1000L
                     "Overdue" -> due != null && due < now
                     "Upcoming" -> due == null || due >= startOfTomorrow
                     else -> true
@@ -266,7 +278,7 @@ fun SmartTaskManagerScreen(
             }
             val visible = tasks.filter(::belongsInFilter).sortedBy { dueTime(it) ?: Long.MAX_VALUE }
             if (visible.isEmpty()) item {
-                Text(when (filter) { "Today" -> "No tasks scheduled for today."; "Upcoming" -> "No upcoming tasks yet."; "Overdue" -> "You are all caught up. No overdue tasks."; else -> "No completed tasks yet." }, color = TaskMuted)
+                Text(when (filter) { "Today" -> "No tasks scheduled for today."; "Week" -> "No tasks scheduled for the next seven days."; "Upcoming" -> "No upcoming tasks yet."; "Overdue" -> "You are all caught up. No overdue tasks."; else -> "No completed tasks yet." }, color = TaskMuted)
             }
             items(visible, key = { it.id }) { task ->
                 Surface(color = TaskPanel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
@@ -283,7 +295,25 @@ fun SmartTaskManagerScreen(
                         if (task.details.isNotBlank()) Text(task.details, color = TaskMuted, fontSize = 12.sp)
                         if (task.subtasks.isNotEmpty()) {
                             Text("Task breakdown · ${task.subtasks.size} steps", color = TaskMint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            task.subtasks.forEachIndexed { index, step -> Text("${index + 1}. $step", color = TaskMuted, fontSize = 12.sp) }
+                            task.subtasks.forEach { step ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(
+                                        checked = step.completed,
+                                        onCheckedChange = { checked ->
+                                            update(tasks.map { current ->
+                                                if (current.id == task.id) current.copy(
+                                                    subtasks = current.subtasks.map { existing ->
+                                                        if (existing.id == step.id) existing.copy(completed = checked) else existing
+                                                    }
+                                                ) else current
+                                            })
+                                        }
+                                    )
+                                    Text(step.title, color = if (step.completed) TaskMuted else Color.White, fontSize = 12.sp,
+                                        textDecoration = if (step.completed) androidx.compose.ui.text.style.TextDecoration.LineThrough else null)
+                                }
+                            }
+                            Text("${task.subtasks.count { it.completed }} of ${task.subtasks.size} steps completed", color = TaskMuted, fontSize = 11.sp)
                         }
                         val due = dueTime(task)
                         val dueDescription = when {
@@ -294,6 +324,16 @@ fun SmartTaskManagerScreen(
                         }
                         Text("When: ${due?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) } ?: "Not set"} · Reminder: ${task.reminder.ifBlank { "None" }}", color = TaskMuted, fontSize = 12.sp)
                         Text(dueDescription, color = if (due != null && due < now && !task.completed) Color(0xFFFFB36B) else TaskMint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        if (!task.completed && due != null && due >= now) {
+                            val remaining = due - now
+                            val countdown = when {
+                                remaining < 60_000L -> "Less than a minute remaining"
+                                remaining < 3_600_000L -> "${remaining / 60_000L} minutes remaining"
+                                remaining < 86_400_000L -> "${remaining / 3_600_000L} hours ${remaining % 3_600_000L / 60_000L} minutes remaining"
+                                else -> "${remaining / 86_400_000L} days remaining"
+                            }
+                            Text("Deadline countdown · $countdown", color = TaskMint, fontSize = 11.sp)
+                        }
                         Text("Estimated time: ${task.estimateMinutes} min · Repeat: ${task.repeat}", color = TaskMuted, fontSize = 12.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (!task.completed) OutlinedButton(onClick = { onStartFocus(task) }) { Icon(Icons.Default.Timer, null); Spacer(Modifier.width(4.dp)); Text("Focus on this") }
@@ -423,6 +463,7 @@ fun SmartTaskManagerScreen(
                 TextButton(onClick = {
                     if (title.isNotBlank()) {
                         val steps = subtasksText.lines().map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+                            .map { TaskSubtask(UUID.randomUUID().toString(), it) }
                         update(tasks + SmartTaskStore.newTask(title.trim(), details.trim(), category.trim(), dueAt?.toString().orEmpty(), reminder.trim(), priority.trim(), estimate.toIntOrNull() ?: 30, repeat.trim(), steps))
                         showAdd = false
                     }
