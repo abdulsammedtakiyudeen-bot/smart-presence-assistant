@@ -90,6 +90,7 @@ private fun HomeScreen(mod: Modifier, mode: String, onMode: (String)->Unit, cust
         item { Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("SMART PRESENCE", color = Mint, fontWeight = FontWeight.Bold, letterSpacing = 2.sp); Text("Your time, respected.", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold) }; TextButton(onClick = onSignOut) { Text("Sign out", color = Mint) } } }
         item { CardBox { Text("CURRENT PRESENCE", color = Muted, fontSize = 11.sp); Text(mode, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold); Text(if(mode == "Available") "You're open to calls and messages." else "Your selected presence is active.", color = Muted) } }
         item { Text("Choose your mode", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+        item { DailyProductivitySection(mode, onMode) }
         item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { modes.chunked(2).forEach { pair -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { pair.forEach { m -> Surface(Modifier.weight(1f).clickable { onMode(m) }, color = if(mode == m) Mint else Panel, shape = RoundedCornerShape(14.dp)) { Text(m, color = if(mode == m) Navy else Color.White, modifier = Modifier.padding(17.dp), fontWeight = FontWeight.SemiBold) } }; if(pair.size == 1) Spacer(Modifier.weight(1f)) } } } }
         item { Text("Custom message", color = Color.White, fontWeight = FontWeight.Bold); OutlinedTextField(custom, onCustom, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Add a message people can see") }, minLines = 2) }
         item { Text("Automatic return", color = Color.White, fontWeight = FontWeight.Bold); Text(returnAt ?: "No return time set", color = Muted); Button(onClick = { val c = Calendar.getInstance(); DatePickerDialog(context, { _, y, mo, d -> c.set(y,mo,d); TimePickerDialog(context,{ _, h, mi -> c.set(Calendar.HOUR_OF_DAY,h); c.set(Calendar.MINUTE,mi); onReturn(c.time.toInstant().toString()) },c.get(Calendar.HOUR_OF_DAY),c.get(Calendar.MINUTE),false).show() },c.get(Calendar.YEAR),c.get(Calendar.MONTH),c.get(Calendar.DAY_OF_MONTH)).show() }, modifier = Modifier.fillMaxWidth()) { Text("Choose return date and time") } }
@@ -99,6 +100,53 @@ private fun HomeScreen(mod: Modifier, mode: String, onMode: (String)->Unit, cust
     }
 }
 
+@Composable
+private fun DailyProductivitySection(mode: String, onMode: (String) -> Unit) {
+    val context = LocalContext.current
+    var checkedIn by remember { mutableStateOf(false) }
+    var minutes by remember { mutableIntStateOf(25) }
+    var secondsLeft by remember { mutableIntStateOf(1500) }
+    var running by remember { mutableStateOf(false) }
+    var previousMode by remember { mutableStateOf(mode) }
+    var focusMode by remember { mutableStateOf("Study") }
+    var status by remember { mutableStateOf("") }
+    LaunchedEffect(running) {
+        while (running && secondsLeft > 0) { kotlinx.coroutines.delay(1000); secondsLeft -= 1 }
+        if (running && secondsLeft <= 0) {
+            running = false; onMode(previousMode)
+            PresenceNotifications.show(context, "Focus session complete", "Your previous presence has been restored.")
+            PresenceLocalStore.addHistory(context, "Focus session completed", "$minutes-minute session")
+            status = "Session complete. Previous presence restored."
+        }
+    }
+    CardBox {
+        Text("Daily productivity", color = Mint, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        Text("Daily availability check-in", color = Color.White, fontWeight = FontWeight.SemiBold)
+        Text("Confirm your preferred presence for today.", color = Muted, fontSize = 12.sp)
+        Button(onClick = {
+            val date = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
+            context.getSharedPreferences("daily_productivity", 0).edit().putString("checkin_date", date).apply()
+            checkedIn = true; PresenceLocalStore.addHistory(context, "Daily check-in", "Confirmed $mode for today")
+            status = "Daily check-in saved on this device."
+        }, modifier = Modifier.fillMaxWidth()) { Text(if (checkedIn) "Check-in saved" else "Complete daily check-in") }
+        HorizontalDivider(color = Muted.copy(alpha = 0.35f))
+        Text("Focus session timer", color = Color.White, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(25, 45, 60, 90).forEach { value -> FilterChip(selected = minutes == value, onClick = { if (!running) { minutes = value; secondsLeft = value * 60 } }, label = { Text("$value min") }, enabled = !running) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = focusMode == "Study", onClick = { focusMode = "Study" }, label = { Text("Study") }, enabled = !running)
+            FilterChip(selected = focusMode == "Meeting", onClick = { focusMode = "Meeting" }, label = { Text("Busy") }, enabled = !running)
+        }
+        Text("%02d:%02d".format(secondsLeft / 60, secondsLeft % 60), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(enabled = !running, onClick = { previousMode = mode; secondsLeft = minutes * 60; onMode(focusMode); running = true; PresenceLocalStore.addHistory(context, "Focus session started", "$minutes minutes · $focusMode") }, modifier = Modifier.weight(1f)) { Text("Start") }
+            OutlinedButton(enabled = running, onClick = { running = false; onMode(previousMode); status = "Stopped. Previous presence restored."; PresenceLocalStore.addHistory(context, "Focus session stopped", "Previous presence restored") }, modifier = Modifier.weight(1f)) { Text("Stop & restore") }
+        }
+        if (status.isNotBlank()) Text(status, color = Mint, fontSize = 12.sp)
+        Text("The timer changes your saved presence. Completion alerts require notification permission.", color = Muted, fontSize = 11.sp)
+    }
+}
 @Composable
 private fun ScheduleScreen(mod: Modifier) {
     val context = LocalContext.current
