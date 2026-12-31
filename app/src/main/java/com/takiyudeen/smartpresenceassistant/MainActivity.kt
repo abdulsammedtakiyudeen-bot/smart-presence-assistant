@@ -83,8 +83,8 @@ fun DashboardScreen(onSignOut: () -> Unit) {
                             Text("SMART PRESENCE", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                             Text("Your time, respected.", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Color.White)
                         }
-                        Surface(shape = RoundedCornerShape(50), color = Panel) {
-                            Icon(Icons.Default.NotificationsNone, null, tint = Mint, modifier = Modifier.padding(12.dp))
+                        TextButton(onClick = onSignOut) {
+    Text("Sign out", color = Mint)
                         }
                     }
                 }
