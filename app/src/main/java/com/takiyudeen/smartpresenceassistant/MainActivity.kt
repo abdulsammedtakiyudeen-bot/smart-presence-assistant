@@ -90,6 +90,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun DashboardScreen(onSignOut: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     var selectedMode by remember {
         mutableStateOf("Available")
