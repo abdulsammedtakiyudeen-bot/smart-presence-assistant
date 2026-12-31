@@ -19,7 +19,7 @@ object PresenceLocalStore {
     private const val SCHEDULES = "schedules"
     private const val HISTORY = "history"
     fun schedules(context: Context): List<PresenceSchedule> {
-        val raw = context.getSharedPreferences(PREF, 0).getString(SCHEDULES, "[]") ?: "[]"
+        val raw = AccountScopedPreferences.get(context, PREF).getString(SCHEDULES, "[]") ?: "[]"
         val a = JSONArray(raw)
         return (0 until a.length()).map { i ->
             val o = a.getJSONObject(i)
@@ -45,7 +45,7 @@ object PresenceLocalStore {
             val o = a.getJSONObject(i); ActivityEntry(o.getString("time"), o.getString("title"), o.getString("detail"))
         }
     }
-    fun addHistory(context: Context, title: String, detail: String) {
+    fun clearHistory(context: Context) {\n        AccountScopedPreferences.get(context, PREF).edit().remove(HISTORY).apply()\n    }\n    fun addHistory(context: Context, title: String, detail: String) {
         val p = context.getSharedPreferences(PREF, 0)
         val a = JSONArray(p.getString(HISTORY, "[]") ?: "[]")
         val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date())
