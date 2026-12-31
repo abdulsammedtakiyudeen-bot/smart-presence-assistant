@@ -273,13 +273,14 @@ private fun DailyProductivitySection(mode: String, onMode: (String) -> Unit, tas
                 status = "Focus session started. It will continue if you close the app."
             }, modifier = Modifier.weight(1f)) { Text("Start") }
             OutlinedButton(enabled = running, onClick = {
+                val stoppedTask = associatedTask
                 DailyProductivityManager.stopFocus(context)
                 endAt = 0L
                 secondsLeft = minutes * 60
                 onMode(previousMode)
-                status = "Stopped. Previous presence restored." + (associatedTask?.let { " Focus on $it was interrupted." } ?: "")
+                status = "Stopped. Previous presence restored." + (stoppedTask?.let { " Focus on $it was interrupted." } ?: "")
                 associatedTask = null
-                PresenceLocalStore.addHistory(context, "Focus session interrupted", "Stopped after a partial session · Previous presence restored" + (associatedTask?.let { " · Task: $it" } ?: ""))
+                PresenceLocalStore.addHistory(context, "Focus session interrupted", "Stopped after a partial session · Previous presence restored" + (stoppedTask?.let { " · Task: $it" } ?: ""))
             }, modifier = Modifier.weight(1f)) { Text("Stop & restore") }
         }
         if (status.isNotBlank()) Text(status, color = Mint, fontSize = 12.sp)
