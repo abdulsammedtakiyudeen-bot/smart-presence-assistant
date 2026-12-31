@@ -139,6 +139,7 @@ private fun DailyProductivitySection(mode: String, onMode: (String) -> Unit) {
         if (endAt > System.currentTimeMillis()) ((endAt - System.currentTimeMillis() + 999L) / 1000L).toInt() else minutes * 60
     ) }
     var status by remember { mutableStateOf("") }
+    var soundEnabled by remember { mutableStateOf(DailyProductivityManager.focusSoundEnabled(context)) }
     val running = endAt > System.currentTimeMillis()
 
     LaunchedEffect(Unit) {
@@ -156,6 +157,10 @@ private fun DailyProductivitySection(mode: String, onMode: (String) -> Unit) {
             focusMode = DailyProductivityManager.focusMode(context)
             minutes = DailyProductivityManager.focusMinutes(context)
         }
+    }
+
+    LaunchedEffect(secondsLeft, running, soundEnabled) {
+        if (running && soundEnabled && secondsLeft in 1..10) FocusTimerSound.playTick()
     }
 
     LaunchedEffect(endAt) {
@@ -213,6 +218,16 @@ private fun DailyProductivitySection(mode: String, onMode: (String) -> Unit) {
 
         HorizontalDivider(color = Muted.copy(alpha = 0.35f))
         Text("Focus session timer", color = Color.White, fontWeight = FontWeight.SemiBold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Countdown sounds", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(if (soundEnabled) "Gentle final-10-second ticks and a completion chime" else "Silent countdown", color = Muted, fontSize = 11.sp)
+            }
+            Switch(checked = soundEnabled, onCheckedChange = {
+                soundEnabled = it
+                DailyProductivityManager.setFocusSoundEnabled(context, it)
+            })
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(25, 45, 60, 90).forEach { value ->
                 FilterChip(selected = minutes == value, onClick = {
