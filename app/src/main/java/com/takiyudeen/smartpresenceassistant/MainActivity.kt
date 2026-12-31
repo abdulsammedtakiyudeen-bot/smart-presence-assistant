@@ -109,36 +109,98 @@ private fun HomeScreen(mod: Modifier, mode: String, onMode: (String)->Unit, cust
 @Composable
 private fun DailyProductivitySection(mode: String, onMode: (String) -> Unit) {
     val context = LocalContext.current
-    var checkedIn by remember { mutableStateOf(false) }
-    var minutes by remember { mutableIntStateOf(25) }
-    var secondsLeft by remember { mutableIntStateOf(1500) }
-    var running by remember { mutableStateOf(false) }
-    var previousMode by remember { mutableStateOf(mode) }
-    var focusMode by remember { mutableStateOf("Study") }
+    val reminderEnabled = remember { mutableStateOf(DailyProductivityManager.reminderEnabled(context)) }
+    var reminderHour by remember { mutableIntStateOf(DailyProductivityManager.reminderHour(context)) }
+    var reminderMinute by remember { mutableIntStateOf(DailyProductivityManager.reminderMinute(context)) }
+    var checkedIn by remember { mutableStateOf(DailyProductivityManager.hasCheckedInToday(context)) }
+    var minutes by remember { mutableIntStateOf(DailyProductivityManager.focusMinutes(context)) }
+    var previousMode by remember { mutableStateOf(DailyProductivityManager.previousMode(context)) }
+    var focusMode by remember { mutableStateOf(DailyProductivityManager.focusMode(context)) }
+    var endAt by remember { mutableLongStateOf(DailyProductivityManager.focusEndAt(context)) }
+    var secondsLeft by remember { mutableIntStateOf(
+        if (endAt > System.currentTimeMillis()) ((endAt - System.currentTimeMillis() + 999L) / 1000L).toInt() else minutes * 60
+    ) }
     var status by remember { mutableStateOf("") }
-    LaunchedEffect(running) {
-        while (running && secondsLeft > 0) { kotlinx.coroutines.delay(1000); secondsLeft -= 1 }
-        if (running && secondsLeft <= 0) {
-            running = false; onMode(previousMode)
-            PresenceNotifications.show(context, "Focus session complete", "Your previous presence has been restored.")
-            PresenceLocalStore.addHistory(context, "Focus session completed", "$minutes-minute session")
+    val running = endAt > System.currentTimeMillis()
+
+    LaunchedEffect(Unit) {
+        DailyProductivityManager.reschedule(context)
+        val storedEnd = DailyProductivityManager.focusEndAt(context)
+        if (storedEnd > 0L && storedEnd <= System.currentTimeMillis()) {
+            val restore = DailyProductivityManager.previousMode(context)
+            DailyProductivityManager.finishFocus(context)
+            onMode(restore)
+            endAt = 0L
+            status = "Your focus session finished while the app was closed. Previous presence restored."
+        } else if (storedEnd > 0L) {
+            endAt = storedEnd
+            previousMode = DailyProductivityManager.previousMode(context)
+            focusMode = DailyProductivityManager.focusMode(context)
+            minutes = DailyProductivityManager.focusMinutes(context)
+        }
+    }
+
+    LaunchedEffect(endAt) {
+        while (endAt > System.currentTimeMillis()) {
+            secondsLeft = ((endAt - System.currentTimeMillis() + 999L) / 1000L).toInt()
+            kotlinx.coroutines.delay(1000)
+        }
+        if (endAt > 0L) {
+            val restore = DailyProductivityManager.previousMode(context)
+            DailyProductivityManager.finishFocus(context)
+            onMode(restore)
+            endAt = 0L
+            secondsLeft = minutes * 60
             status = "Session complete. Previous presence restored."
         }
     }
+
     CardBox {
         Text("Daily productivity", color = Mint, fontWeight = FontWeight.Bold, fontSize = 18.sp)
         Text("Daily availability check-in", color = Color.White, fontWeight = FontWeight.SemiBold)
         Text("Confirm your preferred presence for today.", color = Muted, fontSize = 12.sp)
         Button(onClick = {
-            val date = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
-            context.getSharedPreferences("daily_productivity", 0).edit().putString("checkin_date", date).apply()
-            checkedIn = true; PresenceLocalStore.addHistory(context, "Daily check-in", "Confirmed $mode for today")
+            DailyProductivityManager.saveCheckIn(context)
+            checkedIn = true
+            PresenceLocalStore.addHistory(context, "Daily check-in", "Confirmed $mode for today")
             status = "Daily check-in saved on this device."
-        }, modifier = Modifier.fillMaxWidth()) { Text(if (checkedIn) "Check-in saved" else "Complete daily check-in") }
+        }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (checkedIn) "Check-in saved for today" else "Complete daily check-in")
+        }
+
+        HorizontalDivider(color = Muted.copy(alpha = 0.35f))
+        Text("Morning reminder", color = Color.White, fontWeight = FontWeight.SemiBold)
+        Text("A daily reminder helps you confirm your availability for the day.", color = Muted, fontSize = 12.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(if (reminderEnabled.value) "Reminder is on" else "Reminder is off", color = Color.White)
+                Text("Default time: 7:00 a.m.", color = Muted, fontSize = 11.sp)
+            }
+            Switch(checked = reminderEnabled.value, onCheckedChange = {
+                reminderEnabled.value = it
+                DailyProductivityManager.setMorningReminder(context, it, reminderHour, reminderMinute)
+                status = if (it) "Daily morning reminder enabled." else "Daily morning reminder disabled."
+            })
+        }
+        OutlinedButton(onClick = {
+            TimePickerDialog(context, { _, hour, minute ->
+                reminderHour = hour
+                reminderMinute = minute
+                DailyProductivityManager.setMorningReminder(context, reminderEnabled.value, hour, minute)
+                status = "Morning reminder time saved."
+            }, reminderHour, reminderMinute, false).show()
+        }, modifier = Modifier.fillMaxWidth()) {
+            Text("Reminder time: %02d:%02d".format(reminderHour, reminderMinute))
+        }
+
         HorizontalDivider(color = Muted.copy(alpha = 0.35f))
         Text("Focus session timer", color = Color.White, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(25, 45, 60, 90).forEach { value -> FilterChip(selected = minutes == value, onClick = { if (!running) { minutes = value; secondsLeft = value * 60 } }, label = { Text("$value min") }, enabled = !running) }
+            listOf(25, 45, 60, 90).forEach { value ->
+                FilterChip(selected = minutes == value, onClick = {
+                    if (!running) { minutes = value; secondsLeft = value * 60 }
+                }, label = { Text("$value min") }, enabled = !running)
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = focusMode == "Study", onClick = { focusMode = "Study" }, label = { Text("Study") }, enabled = !running)
@@ -146,11 +208,26 @@ private fun DailyProductivitySection(mode: String, onMode: (String) -> Unit) {
         }
         Text("%02d:%02d".format(secondsLeft / 60, secondsLeft % 60), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(enabled = !running, onClick = { previousMode = mode; secondsLeft = minutes * 60; onMode(focusMode); running = true; PresenceLocalStore.addHistory(context, "Focus session started", "$minutes minutes · $focusMode") }, modifier = Modifier.weight(1f)) { Text("Start") }
-            OutlinedButton(enabled = running, onClick = { running = false; onMode(previousMode); status = "Stopped. Previous presence restored."; PresenceLocalStore.addHistory(context, "Focus session stopped", "Previous presence restored") }, modifier = Modifier.weight(1f)) { Text("Stop & restore") }
+            Button(enabled = !running, onClick = {
+                previousMode = mode
+                secondsLeft = minutes * 60
+                endAt = System.currentTimeMillis() + minutes * 60_000L
+                DailyProductivityManager.startFocus(context, minutes, focusMode, previousMode)
+                onMode(focusMode)
+                PresenceLocalStore.addHistory(context, "Focus session started", "$minutes minutes · $focusMode")
+                status = "Focus session started. It will continue if you close the app."
+            }, modifier = Modifier.weight(1f)) { Text("Start") }
+            OutlinedButton(enabled = running, onClick = {
+                DailyProductivityManager.stopFocus(context)
+                endAt = 0L
+                secondsLeft = minutes * 60
+                onMode(previousMode)
+                status = "Stopped. Previous presence restored."
+                PresenceLocalStore.addHistory(context, "Focus session stopped", "Previous presence restored")
+            }, modifier = Modifier.weight(1f)) { Text("Stop & restore") }
         }
         if (status.isNotBlank()) Text(status, color = Mint, fontSize = 12.sp)
-        Text("The timer changes your saved presence. Completion alerts require notification permission.", color = Muted, fontSize = 11.sp)
+        Text("Focus sessions and reminders use Android alarms. Notifications may require permission in Android settings.", color = Muted, fontSize = 11.sp)
     }
 }
 @Composable
