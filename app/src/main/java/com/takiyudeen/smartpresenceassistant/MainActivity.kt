@@ -79,13 +79,14 @@ private fun PresenceApp(initialTab: String = "Home", onSignOut: () -> Unit) {
     LaunchedEffect(Unit) { runCatching { AvailabilityRepository.loadMyAvailability() }.onSuccess { mode = it.mode; CallAssistantStore.setActiveMode(context, it.mode); custom = it.customMessage.orEmpty(); returnAt = it.returnAt }.onFailure { error = it.message ?: "Could not load your presence." } }
     Scaffold(containerColor = Navy, bottomBar = {
         NavigationBar(containerColor = Panel) {
-            listOf("Home" to Icons.Default.Home, "Schedule" to Icons.Default.CalendarMonth, "Activity" to Icons.Default.History, "Profile" to Icons.Default.Person).forEach { (label, icon) ->
+            listOf("Home" to Icons.Default.Home, "Tasks" to Icons.Default.Checklist, "Schedule" to Icons.Default.CalendarMonth, "Activity" to Icons.Default.History, "Profile" to Icons.Default.Person).forEach { (label, icon) ->
                 NavigationBarItem(selected = tab == label, onClick = { tab = label }, icon = { Icon(icon, null) }, label = { Text(label) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Mint, selectedTextColor = Mint, indicatorColor = Navy, unselectedIconColor = Muted, unselectedTextColor = Muted))
             }
         }
     }) { pad ->
         when(tab) {
             "Home" -> HomeScreen(Modifier.padding(pad), mode, { new -> mode = new; CallAssistantStore.setActiveMode(context, new); scope.launch { runCatching { AvailabilityRepository.saveAvailability(new, custom, returnAt); AvailabilityReturnManager.schedule(context, returnAt) }.onFailure { error = it.message ?: "Save failed" }; PresenceLocalStore.addHistory(context, "Presence changed", "Changed to $new") } }, custom, { custom = it }, returnAt, { returnAt = it }, error, { scope.launch { runCatching { AvailabilityRepository.saveAvailability(mode, custom, returnAt); AvailabilityReturnManager.schedule(context, returnAt) }.onSuccess { error = "Saved successfully." }.onFailure { error = it.message ?: "Save failed." } } }, onSignOut)
+            "Tasks" -> SmartTaskManagerScreen(Modifier.padding(pad), isPremium = false, onOpenPremium = { tab = "Premium" }, onStartFocus = { tab = "Home" })
             "Schedule" -> ScheduleScreen(Modifier.padding(pad))
             "Activity" -> ActivityScreen(Modifier.padding(pad))
             "Profile" -> ProfileScreen(Modifier.padding(pad), onOpenSettings = { tab = "Settings" }, onOpenPremium = { tab = "Premium" }, onSignOut = onSignOut)
