@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun SmartPresenceApp() {
+fun DashboardScreen() {
     var selectedMode by remember { mutableStateOf("Available") }
     var selectedTab by remember { mutableStateOf("Home") }
     val modes = listOf("Available", "Class", "Study", "Meeting", "Rest")
