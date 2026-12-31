@@ -176,6 +176,17 @@ LaunchedEffect(Unit) {
                     }
                 }
                 item {
+                    OutlinedTextField(
+    value = customMessage,
+    onValueChange = { customMessage = it },
+    label = { Text("Custom availability message") },
+    placeholder = { Text("Tell people why you may be unavailable...") },
+    modifier = Modifier.fillMaxWidth(),
+    minLines = 2,
+    maxLines = 3
+)
+
+Spacer(Modifier.height(12.dp))
                     Text("Choose your mode", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(12.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
