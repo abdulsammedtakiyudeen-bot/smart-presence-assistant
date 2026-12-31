@@ -198,26 +198,26 @@ private fun ActivityScreen(mod: Modifier) {
 }
 
 @Composable
-private fun SettingsScreen(mod: Modifier, onSignOut: ()->Unit) {
+private fun SettingsScreen(mod: Modifier, onSignOut: () -> Unit) {
     val context = LocalContext.current
-    var profile by remember { mutableStateOf<UserProfile?>(null) }
-    var name by remember { mutableStateOf("") }; var phone by remember { mutableStateOf("") }; var profession by remember { mutableStateOf("") }; var bio by remember { mutableStateOf("") }
-    var msg by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { runCatching { AuthRepository.loadMyProfile() }.onSuccess { profile=it; name=it.displayName.orEmpty(); phone=it.phoneNumber.orEmpty(); profession=it.profession.orEmpty(); bio=it.bio.orEmpty() }.onFailure { msg=it.message ?: "Profile unavailable" } }
-    LazyColumn(mod.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom=22.dp)) {
-        item { Text("Settings", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
-        item { CardBox { Text("My profile", color = Mint, fontWeight = FontWeight.Bold); OutlinedTextField(name,{name=it},label={Text("Display name")},modifier=Modifier.fillMaxWidth()); OutlinedTextField(phone,{phone=it},label={Text("Phone number")},modifier=Modifier.fillMaxWidth()); OutlinedTextField(profession,{profession=it},label={Text("Profession")},modifier=Modifier.fillMaxWidth()); OutlinedTextField(bio,{bio=it},label={Text("About me")},modifier=Modifier.fillMaxWidth(),minLines=2); Button(enabled=!busy,onClick={scope.launch { busy=true; runCatching { AuthRepository.updateMyProfile(name,phone,profession,bio) }.onSuccess { msg="Profile saved." }.onFailure { msg=it.message ?: "Save failed" }; busy=false }}) { Text(if(busy) "Saving…" else "Save profile") }; Text(msg,color=Mint) } }
-        item { CardBox { Text("Permissions & Android settings", color=Mint, fontWeight=FontWeight.Bold); Text("Notifications",color=Color.White); Text("Allow notifications so the app can inform you when scheduled presence changes.",color=Muted); Button(onClick={ context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,context.packageName)) }) { Text("Open notification settings") }; Text("Exact alarms",color=Color.White); Text("Some Android versions require you to allow alarms in system settings.",color=Muted); Button(onClick={ if(android.os.Build.VERSION.SDK_INT>=31) context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:"+context.packageName))) }) { Text("Open alarm permission settings") } } }
+    LazyColumn(mod.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item { Text("Settings", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold); Text("Control how Smart Presence works on your device.", color = Muted) }
+        item { CardBox {
+            Text("Notifications", color = Mint, fontWeight = FontWeight.Bold)
+            Text("Allow notifications for call-screening updates, focus completion and availability reminders.", color = Muted)
+            Button(onClick = { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }, modifier = Modifier.fillMaxWidth()) { Text("Open notification settings") }
+            HorizontalDivider(color = Muted.copy(alpha = 0.35f))
+            Text("Exact alarms", color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text("Allow exact alarms if your Android version requires it for scheduled availability.", color = Muted)
+            Button(onClick = { if (Build.VERSION.SDK_INT >= 31) context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName))) }, modifier = Modifier.fillMaxWidth()) { Text("Open alarm settings") }
+        } }
         item { CallAssistantSettingsSection() }
-        item { CardBox { Text("Premium",color=Mint,fontWeight=FontWeight.Bold); Text("$1.50/month or $18/year · 3-day trial for eligible new accounts",color=Color.White); Text("Purchases are not enabled in this build. A secure server-side checkout and verified entitlement flow must be connected before accepting payments.",color=Muted) } }
-        item { CardBox { Text("Call and message features",color=Mint,fontWeight=FontWeight.Bold); Text("Android controls call screening and default messaging roles. This build does not silently reject calls, send SMS, or bypass system permissions.",color=Muted) } }
-        item { CardBox { Text("About Smart Presence Assistant",color=Mint,fontWeight=FontWeight.Bold); Text("A calmer way to communicate your availability.",color=Color.White); Text("Created by Nexus Technologies.",color=Muted); Text("Version 1.1.0",color=Muted) } }
-        item { OutlinedButton(onClick=onSignOut,modifier=Modifier.fillMaxWidth()) { Text("Sign out") } }
+        item { CardBox { Text("Account security", color = Mint, fontWeight = FontWeight.Bold); Text("Password recovery is available from the sign-in screen. Use the same email address registered to your account.", color = Muted) } }
+        item { CardBox { Text("Premium", color = Mint, fontWeight = FontWeight.Bold); Text("$1.50/month or $18/year · 3-day trial for eligible new accounts", color = Color.White); Text("Purchases are not enabled until secure checkout and server-side entitlement verification are connected.", color = Muted) } }
+        item { CardBox { Text("About Smart Presence Assistant", color = Mint, fontWeight = FontWeight.Bold); Text("A calmer way to communicate your availability.", color = Color.White); Text("Created by Nexus Technologies.", color = Muted); Text("Version 1.1.0", color = Muted) } }
+        item { OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) { Text("Sign out") } }
     }
 }
-
-
 @Composable
 private fun ProfileScreen(mod: Modifier, onOpenSettings: () -> Unit, onSignOut: () -> Unit) {
     val context = LocalContext.current
