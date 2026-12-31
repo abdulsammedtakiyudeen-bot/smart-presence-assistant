@@ -9,20 +9,18 @@ import android.util.Log
 class BootRescheduleReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (
-            intent.action == Intent.ACTION_BOOT_COMPLETED ||
-            intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
-        ) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
             try {
-                ScheduleAlarmManager(context).rescheduleAll()
+                ScheduleAlarmManager.rescheduleAll(context)
+
                 Log.d(
                     "BootRescheduleReceiver",
-                    "Presence schedules restored."
+                    "Presence schedules restored successfully."
                 )
             } catch (exception: Exception) {
                 Log.e(
                     "BootRescheduleReceiver",
-                    "Could not restore presence schedules.",
+                    "Failed to restore presence schedules.",
                     exception
                 )
             }
