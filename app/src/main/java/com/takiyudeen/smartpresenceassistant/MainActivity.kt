@@ -88,8 +88,9 @@ private fun PresenceApp(initialTab: String = "Home", onSignOut: () -> Unit) {
             "Home" -> HomeScreen(Modifier.padding(pad), mode, { new -> mode = new; CallAssistantStore.setActiveMode(context, new); scope.launch { runCatching { AvailabilityRepository.saveAvailability(new, custom, returnAt); AvailabilityReturnManager.schedule(context, returnAt) }.onFailure { error = it.message ?: "Save failed" }; PresenceLocalStore.addHistory(context, "Presence changed", "Changed to $new") } }, custom, { custom = it }, returnAt, { returnAt = it }, error, { scope.launch { runCatching { AvailabilityRepository.saveAvailability(mode, custom, returnAt); AvailabilityReturnManager.schedule(context, returnAt) }.onSuccess { error = "Saved successfully." }.onFailure { error = it.message ?: "Save failed." } } }, onSignOut)
             "Schedule" -> ScheduleScreen(Modifier.padding(pad))
             "Activity" -> ActivityScreen(Modifier.padding(pad))
-            "Profile" -> ProfileScreen(Modifier.padding(pad), onOpenSettings = { tab = "Settings" }, onSignOut = onSignOut)
-            else -> SettingsScreen(Modifier.padding(pad), onSignOut, onBack = { tab = "Profile" })
+            "Profile" -> ProfileScreen(Modifier.padding(pad), onOpenSettings = { tab = "Settings" }, onOpenPremium = { tab = "Premium" }, onSignOut = onSignOut)
+            "Premium" -> PremiumMembershipScreen(Modifier.padding(pad), onBack = { tab = "Profile" })
+            else -> SettingsScreen(Modifier.padding(pad), onSignOut, onBack = { tab = "Profile" }, onOpenPremium = { tab = "Premium" })
         }
     }
 }
@@ -383,7 +384,7 @@ private fun ActivityScreen(mod: Modifier) {
 }
 
 @Composable
-private fun SettingsScreen(mod: Modifier, onSignOut: () -> Unit, onBack: () -> Unit) {
+private fun SettingsScreen(mod: Modifier, onSignOut: () -> Unit, onBack: () -> Unit, onOpenPremium: () -> Unit) {
     val context = LocalContext.current
     LazyColumn(mod.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
         item { Row(verticalAlignment = Alignment.CenterVertically) { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back to profile", tint = Mint) }; Column { Text("Settings", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold); Text("Control how Smart Presence works on your device.", color = Muted) } } }
@@ -398,13 +399,13 @@ private fun SettingsScreen(mod: Modifier, onSignOut: () -> Unit, onBack: () -> U
         } }
         item { CallAssistantSettingsSection() }
         item { CardBox { Text("Account security", color = Mint, fontWeight = FontWeight.Bold); Text("Password recovery is available from the sign-in screen. Use the same email address registered to your account.", color = Muted) } }
-        item { CardBox { Text("Premium", color = Mint, fontWeight = FontWeight.Bold); Text("$1.50/month or $18/year · 3-day trial for eligible new accounts", color = Color.White); Text("Purchases are not enabled until secure checkout and server-side entitlement verification are connected.", color = Muted) } }
+        item { CardBox { Column(Modifier.fillMaxWidth().clickable(onClick = onOpenPremium), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text("Premium membership", color = Mint, fontWeight = FontWeight.Bold); Text("$1.50/month or $18/year · 3-day trial for eligible new accounts", color = Color.White); Text("View plans", color = Mint, fontWeight = FontWeight.SemiBold) } } }
         item { CardBox { Text("About Smart Presence Assistant", color = Mint, fontWeight = FontWeight.Bold); Text("A calmer way to communicate your availability.", color = Color.White); Text("Created by Nexus Technologies.", color = Muted); Text("Version 1.1.0", color = Muted) } }
         item { OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) { Text("Sign out") } }
     }
 }
 @Composable
-private fun ProfileScreen(mod: Modifier, onOpenSettings: () -> Unit, onSignOut: () -> Unit) {
+private fun ProfileScreen(mod: Modifier, onOpenSettings: () -> Unit, onOpenPremium: () -> Unit, onSignOut: () -> Unit) {
     val context = LocalContext.current
     var profile by remember { mutableStateOf<UserProfile?>(null) }
     var name by remember { mutableStateOf("") }
@@ -448,7 +449,7 @@ private fun ProfileScreen(mod: Modifier, onOpenSettings: () -> Unit, onSignOut: 
             Button(enabled = !busy, onClick = { scope.launch { busy = true; runCatching { AuthRepository.updateMyProfile(name, phone, profession, bio); AuthRepository.loadMyProfile() }.onSuccess { profile = it; message = "Profile saved." }.onFailure { message = it.message ?: "Could not save profile." }; busy = false } }, modifier = Modifier.fillMaxWidth()) { Text("Save profile") }
             if (message.isNotBlank()) Text(message, color = Mint, fontSize = 12.sp)
         } }
-        item { CardBox { Text("Premium", color = Mint, fontWeight = FontWeight.Bold); Text("Planned membership: $1.50/month or $18/year, with a 3-day trial for eligible new accounts.", color = Color.White); Text("Purchases are not enabled until secure checkout and server-side entitlement verification are connected.", color = Muted) } }
+        item { CardBox { Column(Modifier.fillMaxWidth().clickable(onClick = onOpenPremium), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text("Premium membership", color = Mint, fontWeight = FontWeight.Bold); Text("$1.50/month or $18/year · 3-day trial for eligible new accounts", color = Color.White); Text("View plans", color = Mint, fontWeight = FontWeight.SemiBold) } } }
         item { OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) { Text("Sign out") } }
     }
 }
