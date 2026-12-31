@@ -3,7 +3,9 @@ package com.takiyudeen.smartpresenceassistant
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
@@ -32,8 +34,9 @@ fun PremiumMembershipScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
@@ -41,37 +44,45 @@ fun PremiumMembershipScreen(
             }
             Column {
                 Text("Premium membership", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                Text("A little more from Smart Presence", color = PremiumMuted, fontSize = 13.sp)
+                Text("Simple plans. More control.", color = PremiumMuted, fontSize = 13.sp)
             }
         }
 
         Surface(
             color = PremiumPanel,
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, PremiumMint.copy(alpha = 0.5f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("CURRENT MEMBERSHIP", color = PremiumMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("Free plan", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Premium is not active on this account.", color = PremiumMuted, fontSize = 13.sp)
+                HorizontalDivider(color = PremiumMuted.copy(alpha = 0.25f))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Free trial status", color = PremiumMuted, modifier = Modifier.weight(1f), fontSize = 13.sp)
+                    Text("Not started", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                }
+            }
+        }
+
+        Surface(
+            color = PremiumPanel,
+            shape = RoundedCornerShape(18.dp),
             border = BorderStroke(1.dp, PremiumMint.copy(alpha = 0.55f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text("3 DAYS FREE", color = PremiumMint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Try Premium free", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "Start your free trial",
-                    color = Color.White,
-                    fontSize = 25.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    "Explore Premium before your paid plan begins.",
+                    "Eligible new accounts can receive a 3-day trial before the selected paid plan begins.",
                     color = PremiumMuted,
-                    fontSize = 14.sp
-                )
-                Text(
-                    "The 3-day trial is available to eligible new accounts. Eligibility will be checked when secure checkout is connected.",
-                    color = PremiumMuted,
-                    fontSize = 12.sp
+                    fontSize = 13.sp
                 )
             }
         }
@@ -83,26 +94,26 @@ fun PremiumMembershipScreen(
             price = "$1.50",
             period = "per month",
             selected = selectedPlan == "MONTHLY",
-            onClick = { selectedPlan = "MONTHLY" }
+            onClick = { selectedPlan = "MONTHLY"; checkoutNotice = false }
         )
         PlanOption(
             title = "Yearly",
             price = "$18",
             period = "per year",
-            supporting = "Billed yearly",
+            supporting = "Billed once a year",
             selected = selectedPlan == "YEARLY",
-            onClick = { selectedPlan = "YEARLY" }
+            onClick = { selectedPlan = "YEARLY"; checkoutNotice = false }
         )
 
-        Surface(color = PremiumPanel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        Surface(color = PremiumPanel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
             Row(
-                modifier = Modifier.padding(14.dp),
+                modifier = Modifier.padding(13.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 Icon(Icons.Default.CheckCircle, contentDescription = null, tint = PremiumMint)
                 Text(
-                    if (selectedPlan == "YEARLY") "Selected plan: $18 billed yearly." else "Selected plan: $1.50 billed monthly.",
+                    if (selectedPlan == "YEARLY") "Selected: $18 per year." else "Selected: $1.50 per month.",
                     color = Color.White,
                     fontSize = 13.sp
                 )
@@ -111,7 +122,7 @@ fun PremiumMembershipScreen(
 
         Button(
             onClick = { checkoutNotice = true },
-            modifier = Modifier.fillMaxWidth().height(52.dp),
+            modifier = Modifier.fillMaxWidth().height(50.dp),
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(containerColor = PremiumMint, contentColor = PremiumNavy)
         ) {
@@ -120,18 +131,30 @@ fun PremiumMembershipScreen(
 
         if (checkoutNotice) {
             Text(
-                "Secure checkout is not connected yet. No payment or trial has started. Membership activation will be added during the backend phase.",
+                "Secure checkout is not connected yet. No payment will be taken and no trial will start. Your selection has not activated Premium.",
                 color = PremiumMuted,
                 fontSize = 12.sp
             )
         }
 
-        Spacer(Modifier.weight(1f))
+        Surface(color = PremiumPanel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Subscription management", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("No active subscription", color = PremiumMint, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text(
+                    "When subscriptions are connected, this section will show your plan, renewal date and cancellation options.",
+                    color = PremiumMuted,
+                    fontSize = 12.sp
+                )
+            }
+        }
+
         Text(
-            "You can review your selected plan here. Payments, renewals and trial activation are not active yet.",
+            "Plan selection is for preview only. Trial eligibility, payments, renewals and subscription changes will be handled securely after backend integration.",
             color = PremiumMuted,
             fontSize = 11.sp
         )
+        Spacer(Modifier.height(8.dp))
     }
 }
 
@@ -154,7 +177,7 @@ private fun PlanOption(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 15.dp),
+            modifier = Modifier.padding(horizontal = 15.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -163,7 +186,7 @@ private fun PlanOption(
                 if (supporting.isNotBlank()) Text(supporting, color = PremiumMint, fontSize = 11.sp)
             }
             Text(price, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
             RadioButton(
                 selected = selected,
                 onClick = onClick,
