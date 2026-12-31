@@ -110,6 +110,7 @@ var returnAt by remember {
             val saved = AvailabilityRepository.loadMyAvailability()
             selectedMode = saved.mode
             customMessage = saved.customMessage ?: ""
+            returnAt = saved.returnAt
         } catch (e: Exception) {
             availabilityError = e.message
                 ?: "Unable to load availability."
