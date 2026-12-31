@@ -133,12 +133,17 @@ fun SmartTaskManagerScreen(
     var recoveryTask by remember { mutableStateOf<SmartTask?>(null) }
     var editingTask by remember { mutableStateOf<SmartTask?>(null) }
     var info by remember { mutableStateOf("") }
+    var clockNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val activeTasks = tasks.count { !it.completed }
     val freeLimitReached = !isPremium && activeTasks >= 3
 
     LaunchedEffect(Unit) {
         // Re-arm saved reminders whenever the task screen is opened.
         TaskReminderManager.sync(context, tasks)
+        while (true) {
+            clockNow = System.currentTimeMillis()
+            kotlinx.coroutines.delay(60_000L)
+        }
     }
 
     fun update(next: List<SmartTask>) {
@@ -225,7 +230,7 @@ fun SmartTaskManagerScreen(
                 }
             }
             item {
-                val nowForWorkload = System.currentTimeMillis()
+                val nowForWorkload = clockNow
                 val todayStart = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
                 val tomorrowStart = todayStart + 24L * 60L * 60L * 1000L
                 val dueToday = tasks.filter { !it.completed && (it.dueLabel.toLongOrNull()?.let { due -> due >= todayStart && due < tomorrowStart } == true) }
@@ -281,7 +286,7 @@ fun SmartTaskManagerScreen(
                 set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
             }.timeInMillis
             val startOfTomorrow = startOfToday + 24L * 60L * 60L * 1000L
-            val now = System.currentTimeMillis()
+            val now = clockNow
             fun dueTime(task: SmartTask): Long? = task.dueLabel.toLongOrNull()
             fun belongsInFilter(task: SmartTask): Boolean {
                 if (filter == "Completed") return task.completed
