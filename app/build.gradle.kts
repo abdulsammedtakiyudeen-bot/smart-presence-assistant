@@ -19,7 +19,23 @@ android {
     }
 
     buildFeatures {
-        compose = true
+    compose = true
+    buildConfig = true
+}
+
+defaultConfig {
+    buildConfigField(
+        "String",
+        "SUPABASE_URL",
+        "\"https://ndbdanwjgcdzjtcnmfgh.supabase.co\""
+    )
+
+    buildConfigField(
+        "String",
+        "SUPABASE_PUBLISHABLE_KEY",
+        "\"sb_publishable_UsTnrq6XwjVyvwjpBgrCsQ_STMx-HpJ\""
+    )
+}
     }
 
     compileOptions {
