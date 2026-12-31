@@ -198,9 +198,16 @@ fun SmartTaskManagerScreen(
                 }
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Today", "Upcoming", "Overdue", "Completed").forEach { label ->
-                        FilterChip(selected = filter == label, onClick = { filter = label }, label = { Text(label) })
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Today", "Upcoming").forEach { label ->
+                            FilterChip(selected = filter == label, onClick = { filter = label }, label = { Text(label) })
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Overdue", "Completed").forEach { label ->
+                            FilterChip(selected = filter == label, onClick = { filter = label }, label = { Text(label) })
+                        }
                     }
                 }
             }
@@ -251,13 +258,18 @@ fun SmartTaskManagerScreen(
                                 Text(task.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                 Text("${task.category} · ${task.priority} priority", color = TaskMint, fontSize = 11.sp)
                             }
-                            Checkbox(checked = task.completed, onCheckedChange = { done ->
+                            Checkbox(checked = task.completed, enabled = !(task.completed && task.repeat != "Never"), onCheckedChange = { done ->
                                 completeTask(task, done)
                             })
                         }
                         if (task.details.isNotBlank()) Text(task.details, color = TaskMuted, fontSize = 12.sp)
                         val due = dueTime(task)
-                        val dueDescription = when { due == null -> "No deadline set"; due < now -> "Overdue by " + android.text.format.DateUtils.getRelativeTimeSpanString(due, now, android.text.format.DateUtils.MINUTE_IN_MILLIS); else -> "Due " + android.text.format.DateUtils.getRelativeTimeSpanString(due, now, android.text.format.DateUtils.MINUTE_IN_MILLIS) }
+                        val dueDescription = when {
+                            task.completed -> "Completed"
+                            due == null -> "No deadline set"
+                            due < now -> "Overdue by " + android.text.format.DateUtils.getRelativeTimeSpanString(due, now, android.text.format.DateUtils.MINUTE_IN_MILLIS)
+                            else -> "Due " + android.text.format.DateUtils.getRelativeTimeSpanString(due, now, android.text.format.DateUtils.MINUTE_IN_MILLIS)
+                        }
                         Text("When: ${due?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) } ?: "Not set"} · Reminder: ${task.reminder.ifBlank { "None" }}", color = TaskMuted, fontSize = 12.sp)
                         Text(dueDescription, color = if (due != null && due < now && !task.completed) Color(0xFFFFB36B) else TaskMint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         Text("Estimated time: ${task.estimateMinutes} min · Repeat: ${task.repeat}", color = TaskMuted, fontSize = 12.sp)
