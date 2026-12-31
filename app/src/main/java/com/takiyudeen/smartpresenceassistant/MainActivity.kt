@@ -480,9 +480,10 @@ var returnAt by remember {
                                                 scope.launch {
                                                     try {
                                                         AvailabilityRepository.saveAvailability(
-                                                            mode = mode,
-                                                            customMessage = customMessage
-                                                        )
+    mode = mode,
+    customMessage = customMessage,
+    returnAt = returnAt
+)
                                                         availabilityError = ""
                                                     } catch (e: Exception) {
                                                         availabilityError =
