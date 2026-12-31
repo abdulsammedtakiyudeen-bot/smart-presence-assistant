@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
 fun DashboardScreen(onSignOut: () -> Unit) {
     var selectedMode by remember { mutableStateOf("Available") }
     var selectedTab by remember { mutableStateOf("Home") }
+    var showProfile by remember { mutableStateOf(false) }
     val modes = listOf("Available", "Class", "Study", "Meeting", "Rest")
     val descriptions = mapOf(
         "Available" to "You're open to calls and messages.",
@@ -96,7 +97,12 @@ fun DashboardScreen(onSignOut: () -> Unit) {
                 listOf("Home" to Icons.Default.Home, "Schedule" to Icons.Default.CalendarMonth, "Activity" to Icons.Default.History, "Settings" to Icons.Default.Settings).forEach { (label, icon) ->
                     NavigationBarItem(
                         selected = selectedTab == label,
-                        onClick = { selectedTab = label },
+                        onClick = {
+    selectedTab = label
+    if (label == "Settings") {
+        showProfile = true
+    }
+},
                         icon = { Icon(icon, contentDescription = label) },
                         label = { Text(label) },
                         colors = NavigationBarItemDefaults.colors(selectedIconColor = Mint, selectedTextColor = Mint, indicatorColor = Navy, unselectedIconColor = Muted, unselectedTextColor = Muted)
