@@ -45,7 +45,8 @@ data class SmartTask(
     val priority: String,
     val estimateMinutes: Int,
     val repeat: String,
-    val completed: Boolean
+    val completed: Boolean,
+    val subtasks: List<String> = emptyList()
 )
 
 object SmartTaskStore {
@@ -71,7 +72,8 @@ object SmartTaskStore {
             val o = json.getJSONObject(i)
             SmartTask(o.getString("id"), o.getString("title"), o.optString("details"), o.optString("category"),
                 o.optString("dueLabel"), o.optString("reminder"), o.optString("priority", "Normal"),
-                o.optInt("estimateMinutes", 30), o.optString("repeat", "Never"), o.optBoolean("completed"))
+                o.optInt("estimateMinutes", 30), o.optString("repeat", "Never"), o.optBoolean("completed"),
+                (0 until (o.optJSONArray("subtasks")?.length() ?: 0)).mapNotNull { index -> o.optJSONArray("subtasks")?.optString(index)?.takeIf { it.isNotBlank() } })
         }
     }.getOrDefault(emptyList())
 
@@ -81,14 +83,15 @@ object SmartTaskStore {
             json.put(JSONObject().put("id", t.id).put("title", t.title).put("details", t.details)
                 .put("category", t.category).put("dueLabel", t.dueLabel).put("reminder", t.reminder)
                 .put("priority", t.priority).put("estimateMinutes", t.estimateMinutes)
-                .put("repeat", t.repeat).put("completed", t.completed))
+                .put("repeat", t.repeat).put("completed", t.completed)
+                .put("subtasks", JSONArray().apply { t.subtasks.forEach { put(it) } }))
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(TASKS, json.toString()).apply()
     }
 
     fun newTask(title: String, details: String, category: String, due: String, reminder: String,
-                priority: String, estimate: Int, repeat: String) =
-        SmartTask(UUID.randomUUID().toString(), title, details, category, due, reminder, priority, estimate, repeat, false)
+                priority: String, estimate: Int, repeat: String, subtasks: List<String> = emptyList()) =
+        SmartTask(UUID.randomUUID().toString(), title, details, category, due, reminder, priority, estimate, repeat, false, subtasks)
 }
 
 @Composable
@@ -263,6 +266,10 @@ fun SmartTaskManagerScreen(
                             })
                         }
                         if (task.details.isNotBlank()) Text(task.details, color = TaskMuted, fontSize = 12.sp)
+                        if (task.subtasks.isNotEmpty()) {
+                            Text("Task breakdown · ${task.subtasks.size} steps", color = TaskMint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            task.subtasks.forEachIndexed { index, step -> Text("${index + 1}. $step", color = TaskMuted, fontSize = 12.sp) }
+                        }
                         val due = dueTime(task)
                         val dueDescription = when {
                             task.completed -> "Completed"
@@ -350,6 +357,7 @@ fun SmartTaskManagerScreen(
         var priority by remember { mutableStateOf("Normal") }
         var estimate by remember { mutableStateOf("30") }
         var repeat by remember { mutableStateOf("Never") }
+        var subtasksText by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showAdd = false },
             title = { Text("Create a task") },
@@ -387,6 +395,7 @@ fun SmartTaskManagerScreen(
                         OutlinedTextField(priority, { priority = it }, label = { Text("Priority") }, modifier = Modifier.weight(1f), singleLine = true)
                         OutlinedTextField(estimate, { estimate = it.filter(Char::isDigit).take(4) }, label = { Text("Minutes") }, modifier = Modifier.weight(1f), singleLine = true)
                     }
+                    OutlinedTextField(subtasksText, { subtasksText = it }, label = { Text("Break into steps (one per line)") }, minLines = 2)
                     Text("Repeat task", color = TaskMuted, fontSize = 12.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         listOf("Never", "Daily", "Weekly", "Monthly").forEach { option ->
@@ -398,7 +407,8 @@ fun SmartTaskManagerScreen(
             confirmButton = {
                 TextButton(onClick = {
                     if (title.isNotBlank()) {
-                        update(tasks + SmartTaskStore.newTask(title.trim(), details.trim(), category.trim(), dueAt?.toString().orEmpty(), reminder.trim(), priority.trim(), estimate.toIntOrNull() ?: 30, repeat.trim()))
+                        val steps = subtasksText.lines().map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+                        update(tasks + SmartTaskStore.newTask(title.trim(), details.trim(), category.trim(), dueAt?.toString().orEmpty(), reminder.trim(), priority.trim(), estimate.toIntOrNull() ?: 30, repeat.trim(), steps))
                         showAdd = false
                     }
                 }) { Text("Save task") }
