@@ -45,8 +45,10 @@ object TaskReminderManager {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            if (!task.completed && trigger != null && trigger > now) {
-                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending)
+            if (!task.completed && due != null && due > now && trigger != null) {
+                // If the preferred reminder window has passed, alert now
+                // rather than silently losing the reminder before a future deadline.
+                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger.coerceAtLeast(now + 1_000L), pending)
                 scheduled.add(task.id)
             } else {
                 alarms.cancel(pending)
@@ -75,7 +77,7 @@ object TaskReminderManager {
         prefs.edit().putStringSet(SCHEDULED_IDS, scheduled).apply()
     }
 
-    internal fun show(context: Context, title: String) {
+    internal fun show(context: Context, title: String, notificationId: Int) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(
@@ -96,7 +98,7 @@ object TaskReminderManager {
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        manager.notify(title.hashCode(), notification)
+        manager.notify(notificationId, notification)
     }
 }
 
@@ -105,7 +107,8 @@ class TaskReminderReceiver : BroadcastReceiver() {
         if (intent.action == "com.takiyudeen.smartpresenceassistant.TASK_REMINDER") {
             TaskReminderManager.show(
                 context,
-                intent.getStringExtra("task_title") ?: "You have a task coming up."
+                intent.getStringExtra("task_title") ?: "You have a task coming up.",
+                intent.getStringExtra("task_id")?.hashCode() ?: System.currentTimeMillis().toInt()
             )
         }
     }
