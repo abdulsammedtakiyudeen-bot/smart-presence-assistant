@@ -24,6 +24,8 @@ object DailyProductivityManager {
     private const val FOCUS_MODE = "focus_mode"
     private const val FOCUS_MINUTES = "focus_minutes"
     private const val FOCUS_SOUND_ENABLED = "focus_sound_enabled"
+    private const val FOCUS_TASK_ID = "focus_task_id"
+    private const val FOCUS_TASK_TITLE = "focus_task_title"
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
 
@@ -74,13 +76,15 @@ object DailyProductivityManager {
         (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pending)
     }
 
-    fun startFocus(context: Context, minutes: Int, focusMode: String, previousMode: String) {
+    fun startFocus(context: Context, minutes: Int, focusMode: String, previousMode: String, taskId: String? = null, taskTitle: String? = null) {
         val endAt = System.currentTimeMillis() + minutes * 60_000L
         prefs(context).edit()
             .putLong(FOCUS_END, endAt)
             .putString(FOCUS_PREVIOUS, previousMode)
-            .putString(FOCUS_MODE, focusMode)
+             .putString(FOCUS_MODE, focusMode)
             .putInt(FOCUS_MINUTES, minutes)
+            .putString(FOCUS_TASK_ID, taskId)
+            .putString(FOCUS_TASK_TITLE, taskTitle)
             .apply()
         val intent = Intent(context, DailyProductivityReceiver::class.java).setAction(ACTION_FOCUS_END)
         val pending = PendingIntent.getBroadcast(context, REQUEST_FOCUS, intent,
@@ -95,13 +99,15 @@ object DailyProductivityManager {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pending)
         prefs(context).edit().remove(FOCUS_END).remove(FOCUS_PREVIOUS)
-            .remove(FOCUS_MODE).remove(FOCUS_MINUTES).apply()
+            .remove(FOCUS_MODE).remove(FOCUS_MINUTES).remove(FOCUS_TASK_ID).remove(FOCUS_TASK_TITLE).apply()
     }
 
     fun focusEndAt(context: Context): Long = prefs(context).getLong(FOCUS_END, 0L)
     fun previousMode(context: Context): String = prefs(context).getString(FOCUS_PREVIOUS, "Available") ?: "Available"
     fun focusMode(context: Context): String = prefs(context).getString(FOCUS_MODE, "Study") ?: "Study"
     fun focusMinutes(context: Context): Int = prefs(context).getInt(FOCUS_MINUTES, 25)
+    fun focusTaskTitle(context: Context): String? = prefs(context).getString(FOCUS_TASK_TITLE, null)
+    fun focusTaskId(context: Context): String? = prefs(context).getString(FOCUS_TASK_ID, null)
 
     fun focusSoundEnabled(context: Context): Boolean = prefs(context).getBoolean(FOCUS_SOUND_ENABLED, true)
 
@@ -114,6 +120,7 @@ object DailyProductivityManager {
         if (endAt == 0L || endAt > System.currentTimeMillis()) return
         val previous = previousMode(context)
         val minutes = focusMinutes(context)
+        val taskTitle = focusTaskTitle(context)
         stopFocus(context)
         if (focusSoundEnabled(context)) FocusTimerSound.playCompletion()
         CallAssistantStore.setActiveMode(context, previous)
@@ -121,7 +128,7 @@ object DailyProductivityManager {
             runCatching { AvailabilityRepository.saveAvailability(previous, "", null) }
         }
         PresenceNotifications.show(context, "Focus session complete", "Your previous presence has been restored.", openActivityReport = false)
-        PresenceLocalStore.addHistory(context, "Focus session completed", "$minutes-minute session · restored $previous")
+        PresenceLocalStore.addHistory(context, "Focus session completed", "$minutes-minute session · restored $previous" + (taskTitle?.let { " · Task: $it" } ?: ""))
     }
 
     fun reschedule(context: Context) {
