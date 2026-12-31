@@ -28,6 +28,7 @@ private val Muted = Color(0xFF9BAAC0)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SupabaseClient.client.handleDeeplinks(intent)
 
         setContent {
             var authenticated by remember {
