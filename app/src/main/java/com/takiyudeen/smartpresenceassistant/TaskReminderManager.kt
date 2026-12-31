@@ -29,50 +29,64 @@ object TaskReminderManager {
 
         tasks.forEach { task ->
             val due = task.dueLabel.toLongOrNull()
-            val minutes = Regex("([0-9]+) minutes before").find(task.reminder)
-                ?.groupValues?.get(1)?.toLongOrNull() ?: 0L
-            val trigger = due?.minus(minutes * 60_000L)
-            val intent = Intent(appContext, TaskReminderReceiver::class.java).apply {
-                action = ACTION
-                putExtra("task_id", task.id)
-                putExtra("task_title", task.title)
-                putExtra("task_category", task.category)
-            }
-            val requestCode = task.id.hashCode()
-            val pending = PendingIntent.getBroadcast(
-                appContext,
-                requestCode,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
+            val offsets = task.reminder.split(";").mapNotNull { value ->
+                if (value.trim().equals("At task time", ignoreCase = true)) 0L
+                else Regex("([0-9]+) minutes before").find(value)?.groupValues?.get(1)?.toLongOrNull()
+            }.distinct()
 
-            if (!task.completed && due != null && due > now && trigger != null) {
-                // If the preferred reminder window has passed, alert now
-                // rather than silently losing the reminder before a future deadline.
-                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger.coerceAtLeast(now + 1_000L), pending)
-                scheduled.add(task.id)
-            } else {
-                alarms.cancel(pending)
-                pending.cancel()
+            if (!task.completed && due != null && due > now) {
+                val futureOffsets = offsets.filter { due - it * 60_000L > now }
+                // If every selected reminder window has passed but the deadline is
+                // still ahead, issue one catch-up reminder rather than losing it.
+                val stages = if (offsets.isNotEmpty() && futureOffsets.isEmpty()) listOf(-1L) else futureOffsets
+                stages.forEach { offset ->
+                    val key = "${task.id}#${offset}"
+                    val trigger = if (offset < 0L) now + 1_000L else (due - offset * 60_000L).coerceAtLeast(now + 1_000L)
+                    val intent = Intent(appContext, TaskReminderReceiver::class.java).apply {
+                        action = ACTION
+                        putExtra("task_id", task.id)
+                        putExtra("task_title", task.title)
+                        putExtra("task_category", task.category)
+                    }
+                    val pending = PendingIntent.getBroadcast(
+                        appContext,
+                        key.hashCode(),
+                        intent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending)
+                    scheduled.add(key)
+                }
             }
         }
 
         val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val previouslyScheduled = prefs.getStringSet(SCHEDULED_IDS, emptySet()).orEmpty()
-        (previouslyScheduled - scheduled).forEach { removedId ->
-            val cancelIntent = Intent(appContext, TaskReminderReceiver::class.java).apply {
-                action = ACTION
-                putExtra("task_id", removedId)
-            }
+        (previouslyScheduled - scheduled).forEach { removedKey ->
+            val cancelIntent = Intent(appContext, TaskReminderReceiver::class.java).apply { action = ACTION }
             val pending = PendingIntent.getBroadcast(
                 appContext,
-                removedId.hashCode(),
+                removedKey.hashCode(),
                 cancelIntent,
                 PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
             )
             if (pending != null) {
                 alarms.cancel(pending)
                 pending.cancel()
+            }
+            // Cancel alarms created by the previous single-reminder implementation.
+            if (!removedKey.contains("#")) {
+                val legacyIntent = Intent(appContext, TaskReminderReceiver::class.java).apply { action = ACTION }
+                val legacy = PendingIntent.getBroadcast(
+                    appContext,
+                    removedKey.hashCode(),
+                    legacyIntent,
+                    PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+                )
+                if (legacy != null) {
+                    alarms.cancel(legacy)
+                    legacy.cancel()
+                }
             }
         }
         prefs.edit().putStringSet(SCHEDULED_IDS, scheduled).apply()
