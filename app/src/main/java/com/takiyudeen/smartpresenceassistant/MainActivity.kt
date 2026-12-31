@@ -33,8 +33,17 @@ class MainActivity : ComponentActivity() {
                 mutableStateOf(AuthRepository.isLoggedIn())
             }
 
-            if (authenticated) {
-                DashboardScreen()
+            val scope = rememberCoroutineScope()
+
+if (authenticated) {
+    DashboardScreen(
+        onSignOut = {
+            scope.launch {
+                AuthRepository.signOut()
+                authenticated = false
+            }
+        }
+    )
             } else {
                 AuthScreen(
                     onAuthenticated = {
