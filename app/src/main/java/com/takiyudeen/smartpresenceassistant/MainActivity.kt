@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
                     }) {
                         TaskReminderManager.sync(this@MainActivity, emptyList())
                         DailyProductivityManager.cancelScheduledAlarms(this@MainActivity)
-                        ScheduleAlarmManager.cancelForSignOut(this@MainActivity)
+                        ScheduleAlarmManager.cancelForSignOut(this@MainActivity)\n                        AvailabilityReturnManager.cancelForSignOut(this@MainActivity)
                         kotlinx.coroutines.MainScope().launch {
                             AuthRepository.signOut()
                             loggedIn = false
