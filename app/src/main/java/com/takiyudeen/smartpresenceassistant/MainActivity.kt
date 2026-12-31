@@ -1,3 +1,4 @@
+
 package com.takiyudeen.smartpresenceassistant
 
 import android.os.Bundle
@@ -32,48 +33,48 @@ class MainActivity : ComponentActivity() {
         SupabaseClient.client.handleDeeplinks(intent)
 
         setContent {
-    var passwordRecovery by remember {
-        mutableStateOf(
-            intent.data?.getQueryParameter("type") == "recovery" ||
-            intent.data?.fragment?.contains("type=recovery") == true
-        )
-    }
+            var passwordRecovery by remember {
+                mutableStateOf(
+                    intent.data?.getQueryParameter("type") == "recovery" ||
+                    intent.data?.fragment?.contains("type=recovery") == true
+                )
+            }
 
-    var authenticated by remember {
-        mutableStateOf(AuthRepository.isLoggedIn())
-    }
+            var authenticated by remember {
+                mutableStateOf(AuthRepository.isLoggedIn())
+            }
 
-    val scope = rememberCoroutineScope()
+            val scope = rememberCoroutineScope()
 
-    when {
-        passwordRecovery -> {
-            ResetPasswordScreen(
-                onCompleted = {
-                    passwordRecovery = false
-                    authenticated = true
+            when {
+                passwordRecovery -> {
+                    ResetPasswordScreen(
+                        onCompleted = {
+                            passwordRecovery = false
+                            authenticated = true
+                        }
+                    )
                 }
-            )
-        }
 
-        authenticated -> {
-            DashboardScreen(
-                onSignOut = {
-                    scope.launch {
-                        AuthRepository.signOut()
-                        authenticated = false
-                    }
+                authenticated -> {
+                    DashboardScreen(
+                        onSignOut = {
+                            scope.launch {
+                                AuthRepository.signOut()
+                                authenticated = false
+                            }
+                        }
+                    )
                 }
-            )
-        }
 
-        else -> {
-            AuthScreen(
-                onAuthenticated = {
-                    authenticated = true
+                else -> {
+                    AuthScreen(
+                        onAuthenticated = {
+                            authenticated = true
+                        }
+                    )
                 }
-            )
-        }
-    }
+            }
         }
     }
 }
@@ -81,30 +82,52 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun DashboardScreen(onSignOut: () -> Unit) {
     val scope = rememberCoroutineScope()
-    var selectedMode by remember { mutableStateOf("Available") }
-    var customMessage by remember { mutableStateOf("") }
-    var isLoadingAvailability by remember {
-    mutableStateOf(true)
-}
 
-var availabilityError by remember {
-    mutableStateOf("")
-}
-
-LaunchedEffect(Unit) {
-    try {
-        val saved = AvailabilityRepository.loadMyAvailability()
-        selectedMode = saved.mode
-        customMessage = saved.customMessage ?: ""
-    } catch (e: Exception) {
-        availabilityError = e.message ?: "Unable to load availability."
-    } finally {
-        isLoadingAvailability = false
+    var selectedMode by remember {
+        mutableStateOf("Available")
     }
-}
-    var selectedTab by remember { mutableStateOf("Home") }
-    var showProfile by remember { mutableStateOf(false) }
-    val modes = listOf("Available", "Class", "Study", "Meeting", "Rest")
+
+    var customMessage by remember {
+        mutableStateOf("")
+    }
+
+    var isLoadingAvailability by remember {
+        mutableStateOf(true)
+    }
+
+    var availabilityError by remember {
+        mutableStateOf("")
+    }
+
+    LaunchedEffect(Unit) {
+        try {
+            val saved = AvailabilityRepository.loadMyAvailability()
+            selectedMode = saved.mode
+            customMessage = saved.customMessage ?: ""
+        } catch (e: Exception) {
+            availabilityError = e.message
+                ?: "Unable to load availability."
+        } finally {
+            isLoadingAvailability = false
+        }
+    }
+
+    var selectedTab by remember {
+        mutableStateOf("Home")
+    }
+
+    var showProfile by remember {
+        mutableStateOf(false)
+    }
+
+    val modes = listOf(
+        "Available",
+        "Class",
+        "Study",
+        "Meeting",
+        "Rest"
+    )
+
     val descriptions = mapOf(
         "Available" to "You're open to calls and messages.",
         "Class" to "You're in class. Let people know you'll reply later.",
@@ -112,158 +135,402 @@ LaunchedEffect(Unit) {
         "Meeting" to "You're in a meeting and may not respond.",
         "Rest" to "You're taking a break."
     )
+
     if (showProfile) {
-    ProfileScreen(
-        onBack = {
-            showProfile = false
-            selectedTab = "Home"
-        }
-    )
-    return
+        ProfileScreen(
+            onBack = {
+                showProfile = false
+                selectedTab = "Home"
+            }
+        )
+        return
     }
-    MaterialTheme(colorScheme = darkColorScheme(primary = Mint, background = Navy, surface = Panel, onPrimary = Navy, onBackground = Color.White, onSurface = Color.White)) {
-        Scaffold(containerColor = Navy, bottomBar = {
-            NavigationBar(containerColor = Panel) {
-                listOf("Home" to Icons.Default.Home, "Schedule" to Icons.Default.CalendarMonth, "Activity" to Icons.Default.History, "Settings" to Icons.Default.Settings).forEach { (label, icon) ->
-                    NavigationBarItem(
-                        selected = selectedTab == label,
-                        onClick = {
-    selectedTab = label
-    if (label == "Settings") {
-        showProfile = true
-    }
-},
-                        icon = { Icon(icon, contentDescription = label) },
-                        label = { Text(label) },
-                        colors = NavigationBarItemDefaults.colors(selectedIconColor = Mint, selectedTextColor = Mint, indicatorColor = Navy, unselectedIconColor = Muted, unselectedTextColor = Muted)
-                    )
+
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = Mint,
+            background = Navy,
+            surface = Panel,
+            onPrimary = Navy,
+            onBackground = Color.White,
+            onSurface = Color.White
+        )
+    ) {
+        Scaffold(
+            containerColor = Navy,
+            bottomBar = {
+                NavigationBar(containerColor = Panel) {
+                    listOf(
+                        "Home" to Icons.Default.Home,
+                        "Schedule" to Icons.Default.CalendarMonth,
+                        "Activity" to Icons.Default.History,
+                        "Settings" to Icons.Default.Settings
+                    ).forEach { (label, icon) ->
+                        NavigationBarItem(
+                            selected = selectedTab == label,
+                            onClick = {
+                                selectedTab = label
+                                if (label == "Settings") {
+                                    showProfile = true
+                                }
+                            },
+                            icon = {
+                                Icon(icon, contentDescription = label)
+                            },
+                            label = {
+                                Text(label)
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Mint,
+                                selectedTextColor = Mint,
+                                indicatorColor = Navy,
+                                unselectedIconColor = Muted,
+                                unselectedTextColor = Muted
+                            )
+                        )
+                    }
                 }
             }
-        }) { padding ->
+        ) { padding ->
+
             LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp),
-                contentPadding = PaddingValues(top = 28.dp, bottom = 28.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(horizontal = 20.dp),
+                contentPadding = PaddingValues(
+                    top = 28.dp,
+                    bottom = 28.dp
+                ),
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
+
                 item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Column(Modifier.weight(1f)) {
-                            Text("SMART PRESENCE", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                            Text("Your time, respected.", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text(
+                                "SMART PRESENCE",
+                                color = Mint,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 2.sp
+                            )
+
+                            Text(
+                                "Your time, respected.",
+                                fontSize = 25.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
                         }
+
                         TextButton(onClick = onSignOut) {
-    Text("Sign out", color = Mint)
+                            Text("Sign out", color = Mint)
                         }
                     }
                 }
+
                 item {
-                    Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(24.dp)).padding(20.dp)) {
-                        Text("CURRENT PRESENCE", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Panel,
+                                RoundedCornerShape(24.dp)
+                            )
+                            .padding(20.dp)
+                    ) {
+                        Text(
+                            "CURRENT PRESENCE",
+                            color = Muted,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.5.sp
+                        )
+
                         Spacer(Modifier.height(12.dp))
-                        Button(
-    onClick = {
-        scope.launch {
-            try {
-                AvailabilityRepository.saveAvailability(
-                    mode = selectedMode,
-                    customMessage = customMessage
-                )
-                availabilityError = ""
-            } catch (e: Exception) {
-                availabilityError = e.message
-                    ?: "Unable to save custom message."
-            }
-        }
-    },
-    modifier = Modifier.fillMaxWidth()
-) {
-    Text("Save Custom Message")
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(12.dp).background(Mint, RoundedCornerShape(50)))
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(12.dp)
+                                    .background(
+                                        Mint,
+                                        RoundedCornerShape(50)
+                                    )
+                            )
+
                             Spacer(Modifier.width(9.dp))
-                            Text(selectedMode, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+
+                            Text(
+                                selectedMode,
+                                color = Color.White,
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
+
                         Spacer(Modifier.height(8.dp))
-                        Text(descriptions[selectedMode] ?: "", color = Muted, fontSize = 14.sp)
+
+                        Text(
+                            descriptions[selectedMode] ?: "",
+                            color = Muted,
+                            fontSize = 14.sp
+                        )
+
                         Spacer(Modifier.height(18.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Schedule, null, tint = Mint, modifier = Modifier.size(17.dp))
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.Schedule,
+                                null,
+                                tint = Mint,
+                                modifier = Modifier.size(17.dp)
+                            )
+
                             Spacer(Modifier.width(7.dp))
-                            Text(if (selectedMode == "Available") "Available now" else "Until you change your status", color = Mint, fontSize = 12.sp)
+
+                            Text(
+                                if (selectedMode == "Available")
+                                    "Available now"
+                                else
+                                    "Until you change your status",
+                                color = Mint,
+                                fontSize = 12.sp
+                            )
                         }
                     }
                 }
+
                 item {
-                    OutlinedTextField(
-    value = customMessage,
-    onValueChange = { customMessage = it },
-    label = { Text("Custom availability message") },
-    placeholder = { Text("Tell people why you may be unavailable...") },
-    modifier = Modifier.fillMaxWidth(),
-    minLines = 2,
-    maxLines = 3
-)
+                    Column {
+                        Text(
+                            "Custom availability message",
+                            color = Color.White,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
+                        )
 
-Spacer(Modifier.height(12.dp))
-                    Text("Choose your mode", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(10.dp))
+
+                        OutlinedTextField(
+                            value = customMessage,
+                            onValueChange = {
+                                customMessage = it
+                            },
+                            label = {
+                                Text("Your custom message")
+                            },
+                            placeholder = {
+                                Text(
+                                    "Tell people why you may be unavailable..."
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 2,
+                            maxLines = 3
+                        )
+
+                        Spacer(Modifier.height(12.dp))
+
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    try {
+                                        AvailabilityRepository.saveAvailability(
+                                            mode = selectedMode,
+                                            customMessage = customMessage
+                                        )
+                                        availabilityError = ""
+                                    } catch (e: Exception) {
+                                        availabilityError = e.message
+                                            ?: "Unable to save custom message."
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Save Custom Message")
+                        }
+
+                        if (availabilityError.isNotBlank()) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                availabilityError,
+                                color = MaterialTheme.colorScheme.error,
+                                fontSize = 13.sp
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    Text(
+                        "Choose your mode",
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+
                     Spacer(Modifier.height(12.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        modes.chunked(2).forEach { rowModes ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                rowModes.forEach { mode ->
-                                    val active = selectedMode == mode
-                                    Surface(
-    modifier = Modifier.weight(1f).clickable {
-        selectedMode = mode
 
-        scope.launch {
-            try {
-                AvailabilityRepository.saveAvailability(mode)
-                availabilityError = ""
-            } catch (e: Exception) {
-                availabilityError = e.message
-                    ?: "Unable to save availability."
-            }
-        }
-    }, shape = RoundedCornerShape(16.dp), color = if (active) Mint else Panel) {
-                                        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Icon(when (mode) {
-                                                "Available" -> Icons.Default.CheckCircle
-                                                "Class" -> Icons.Default.School
-                                                "Study" -> Icons.Default.MenuBook
-                                                "Meeting" -> Icons.Default.Groups
-                                                else -> Icons.Default.Bedtime
-                                            }, contentDescription = null, tint = if (active) Navy else Mint)
-                                            Text(mode, color = if (active) Navy else Color.White, fontWeight = FontWeight.SemiBold)
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        modes.chunked(2).forEach { rowModes ->
+
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                rowModes.forEach { mode ->
+
+                                    val active = selectedMode == mode
+
+                                    Surface(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clickable {
+                                                selectedMode = mode
+
+                                                scope.launch {
+                                                    try {
+                                                        AvailabilityRepository.saveAvailability(
+                                                            mode = mode,
+                                                            customMessage = customMessage
+                                                        )
+                                                        availabilityError = ""
+                                                    } catch (e: Exception) {
+                                                        availabilityError =
+                                                            e.message
+                                                                ?: "Unable to save availability."
+                                                    }
+                                                }
+                                            },
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = if (active) Mint else Panel
+                                    ) {
+                                        Column(
+                                            Modifier.padding(15.dp),
+                                            verticalArrangement =
+                                                Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                when (mode) {
+                                                    "Available" ->
+                                                        Icons.Default.CheckCircle
+
+                                                    "Class" ->
+                                                        Icons.Default.School
+
+                                                    "Study" ->
+                                                        Icons.Default.MenuBook
+
+                                                    "Meeting" ->
+                                                        Icons.Default.Groups
+
+                                                    else ->
+                                                        Icons.Default.Bedtime
+                                                },
+                                                contentDescription = null,
+                                                tint = if (active) Navy else Mint
+                                            )
+
+                                            Text(
+                                                mode,
+                                                color = if (active) Navy
+                                                else Color.White,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
                                         }
                                     }
                                 }
-                                if (rowModes.size == 1) Spacer(Modifier.weight(1f))
+
+                                if (rowModes.size == 1) {
+                                    Spacer(Modifier.weight(1f))
+                                }
                             }
                         }
                     }
                 }
+
                 item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Column(Modifier.weight(1f)) {
-                            Text("Automatic replies", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            Text("A preview of the message people will see.", color = Muted, fontSize = 12.sp)
+                            Text(
+                                "Automatic replies",
+                                color = Color.White,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+
+                            Text(
+                                "A preview of the message people will see.",
+                                color = Muted,
+                                fontSize = 12.sp
+                            )
                         }
-                        Text("PREVIEW", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+
+                        Text(
+                            "PREVIEW",
+                            color = Mint,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
+
                     Spacer(Modifier.height(10.dp))
-                    Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
-                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
-                            Icon(Icons.Default.ChatBubbleOutline, null, tint = Mint)
+
+                    Surface(
+                        color = Panel,
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Row(
+                            Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Icon(
+                                Icons.Default.ChatBubbleOutline,
+                                null,
+                                tint = Mint
+                            )
+
                             Spacer(Modifier.width(12.dp))
-                            Text(if (selectedMode == "Available") "I'm available now. Feel free to reach out." else "I'm currently " + selectedMode.lowercase() + ". I'll get back to you when I'm available.", color = Color.White, fontSize = 14.sp)
+
+                            Text(
+                                if (customMessage.isNotBlank()) {
+                                    customMessage
+                                } else if (selectedMode == "Available") {
+                                    "I'm available now. Feel free to reach out."
+                                } else {
+                                    "I'm currently ${selectedMode.lowercase()}. I'll get back to you when I'm available."
+                                },
+                                color = Color.White,
+                                fontSize = 14.sp
+                            )
                         }
                     }
                 }
+
                 item {
-                    Text("A simple promise", color = Muted, fontSize = 12.sp)
-                    Text("Let people know you're unavailable, without explaining yourself every time.", color = Color.White, fontSize = 14.sp)
+                    Text(
+                        "A simple promise",
+                        color = Muted,
+                        fontSize = 12.sp
+                    )
+
+                    Text(
+                        "Let people know you're unavailable, without explaining yourself every time.",
+                        color = Color.White,
+                        fontSize = 14.sp
+                    )
                 }
             }
         }
