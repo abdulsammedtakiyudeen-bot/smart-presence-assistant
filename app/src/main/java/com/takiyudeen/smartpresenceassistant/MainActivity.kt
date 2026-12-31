@@ -27,7 +27,22 @@ private val Muted = Color(0xFF9BAAC0)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { DashboardScreen() }
+
+        setContent {
+            var authenticated by remember {
+                mutableStateOf(AuthRepository.isLoggedIn())
+            }
+
+            if (authenticated) {
+                DashboardScreen()
+            } else {
+                AuthScreen(
+                    onAuthenticated = {
+                        authenticated = true
+                    }
+                )
+            }
+        }
     }
 }
 
