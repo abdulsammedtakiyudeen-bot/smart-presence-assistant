@@ -4,6 +4,7 @@ import android.content.Context
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import java.text.DateFormat
+import java.util.Date
 import java.util.Calendar
 import org.json.JSONArray
 import org.json.JSONObject
@@ -213,7 +214,7 @@ fun SmartTaskManagerScreen(
                             })
                         }
                         if (task.details.isNotBlank()) Text(task.details, color = TaskMuted, fontSize = 12.sp)
-                        Text("When: ${task.dueLabel.ifBlank { "Not set" }} · Reminder: ${task.reminder.ifBlank { "None" }}", color = TaskMuted, fontSize = 12.sp)
+                        Text("When: ${task.dueLabel.toLongOrNull()?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) } ?: "Not set"} · Reminder: ${task.reminder.ifBlank { "None" }}", color = TaskMuted, fontSize = 12.sp)
                         Text("Estimated time: ${task.estimateMinutes} min · Repeat: ${task.repeat}", color = TaskMuted, fontSize = 12.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = { onStartFocus(task.title) }) { Icon(Icons.Default.Timer, null); Spacer(Modifier.width(4.dp)); Text("Focus on this") }
@@ -261,7 +262,8 @@ fun SmartTaskManagerScreen(
             TaskAudience.PERSONAL -> "Personal"
             else -> "Other"
         }) }
-        var due by remember { mutableStateOf("") }
+        var dueAt by remember { mutableStateOf<Long?>(null) }
+        var reminderMinutes by remember { mutableStateOf(15) }
         var reminder by remember { mutableStateOf("15 minutes before") }
         var priority by remember { mutableStateOf("Normal") }
         var estimate by remember { mutableStateOf("30") }
@@ -274,8 +276,31 @@ fun SmartTaskManagerScreen(
                     OutlinedTextField(title, { title = it }, label = { Text("Task name") }, singleLine = true)
                     OutlinedTextField(details, { details = it }, label = { Text("Notes (optional)") })
                     OutlinedTextField(category, { category = it }, label = { Text("Category") }, singleLine = true)
-                    OutlinedTextField(due, { due = it }, label = { Text("Date and time / deadline") }, singleLine = true, placeholder = { Text("e.g. Friday, 3:00 PM") })
-                    OutlinedTextField(reminder, { reminder = it }, label = { Text("Reminder") }, singleLine = true)
+                    OutlinedButton(onClick = {
+                        val initial = Calendar.getInstance().apply { timeInMillis = dueAt ?: System.currentTimeMillis() }
+                        DatePickerDialog(context, { _, year, month, day ->
+                            val selected = Calendar.getInstance().apply {
+                                timeInMillis = dueAt ?: System.currentTimeMillis()
+                                set(Calendar.YEAR, year); set(Calendar.MONTH, month); set(Calendar.DAY_OF_MONTH, day)
+                            }
+                            TimePickerDialog(context, { _, hour, minute ->
+                                selected.set(Calendar.HOUR_OF_DAY, hour); selected.set(Calendar.MINUTE, minute)
+                                selected.set(Calendar.SECOND, 0); selected.set(Calendar.MILLISECOND, 0)
+                                dueAt = selected.timeInMillis
+                            }, selected.get(Calendar.HOUR_OF_DAY), selected.get(Calendar.MINUTE), false).show()
+                        }, initial.get(Calendar.YEAR), initial.get(Calendar.MONTH), initial.get(Calendar.DAY_OF_MONTH)).show()
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text(dueAt?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) } ?: "Choose date and time")
+                    }
+                    Text("Reminder timing", color = TaskMuted, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        listOf(0, 5, 15, 30, 60).forEach { mins ->
+                            FilterChip(selected = reminderMinutes == mins, onClick = {
+                                reminderMinutes = mins
+                                reminder = if (mins == 0) "At task time" else "$mins minutes before"
+                            }, label = { Text(if (mins == 0) "At time" else "${mins}m") })
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(priority, { priority = it }, label = { Text("Priority") }, modifier = Modifier.weight(1f), singleLine = true)
                         OutlinedTextField(estimate, { estimate = it.filter(Char::isDigit).take(4) }, label = { Text("Minutes") }, modifier = Modifier.weight(1f), singleLine = true)
@@ -286,7 +311,7 @@ fun SmartTaskManagerScreen(
             confirmButton = {
                 TextButton(onClick = {
                     if (title.isNotBlank()) {
-                        update(tasks + SmartTaskStore.newTask(title.trim(), details.trim(), category.trim(), due.trim(), reminder.trim(), priority.trim(), estimate.toIntOrNull() ?: 30, repeat.trim()))
+                        update(tasks + SmartTaskStore.newTask(title.trim(), details.trim(), category.trim(), dueAt?.toString().orEmpty(), reminder.trim(), priority.trim(), estimate.toIntOrNull() ?: 30, repeat.trim()))
                         showAdd = false
                     }
                 }) { Text("Save task") }
