@@ -89,6 +89,17 @@ fun PremiumMembershipScreen(
 
         Text("Choose your plan", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
 
+        Text("What Premium is planned to include", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "Your everyday presence tools stay available on the Free plan. These optional enhancements are planned for Premium.",
+            color = PremiumMuted,
+            fontSize = 12.sp
+        )
+        PremiumFeatureCatalogue.plannedFeatures.forEach { feature ->
+            PremiumFeatureRow(feature)
+        }
+
+
         PlanOption(
             title = "Monthly",
             price = "$1.50",
@@ -195,3 +206,27 @@ private fun PlanOption(
         }
     }
 }
+
+@Composable
+private fun PremiumFeatureRow(feature: PremiumFeatureInfo) {
+    Surface(
+        color = PremiumPanel,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, PremiumMuted.copy(alpha = 0.2f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(11.dp)
+        ) {
+            Icon(Icons.Default.Lock, contentDescription = "Premium feature", tint = PremiumMint)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(feature.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(feature.description, color = PremiumMuted, fontSize = 12.sp)
+            }
+            Text("Premium", color = PremiumMint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
