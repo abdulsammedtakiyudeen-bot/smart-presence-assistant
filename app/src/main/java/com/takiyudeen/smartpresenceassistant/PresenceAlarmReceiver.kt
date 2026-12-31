@@ -11,6 +11,8 @@ class PresenceAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val mode = intent.getStringExtra("mode") ?: "Available"
 
+        // Keep call screening synchronized with the scheduled presence.
+        CallAssistantStore.setActiveMode(context, mode)
         PresenceLocalStore.addHistory(
             context,
             "Scheduled presence",
