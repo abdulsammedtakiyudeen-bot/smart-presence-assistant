@@ -24,5 +24,8 @@
         android:pathData="M78,72 A12,12 0,1 0,102 72 A12,12 0,1 0,78 72"/>
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M90,62 A14,14 0,1 0,90 90 A14,14 0,1 0,90 62 M90,66 A10,10 0,1 1,90 86 A10,10 0,1 1,90 66"/>
+        android:pathData="M90,62 A14,14 0,1 0,90 90 A14,14 0,1 0,90 62"/>
+    <path
+        android:fillColor="#00D83A"
+        android:pathData="M90,66 A10,10 0,1 0,90 86 A10,10 0,1 0,90 66"/>
 </vector>
