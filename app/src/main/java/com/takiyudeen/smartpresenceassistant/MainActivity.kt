@@ -81,6 +81,24 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun DashboardScreen(onSignOut: () -> Unit) {
     var selectedMode by remember { mutableStateOf("Available") }
+    var isLoadingAvailability by remember {
+    mutableStateOf(true)
+}
+
+var availabilityError by remember {
+    mutableStateOf("")
+}
+
+LaunchedEffect(Unit) {
+    try {
+        val saved = AvailabilityRepository.loadMyAvailability()
+        selectedMode = saved.mode
+    } catch (e: Exception) {
+        availabilityError = e.message ?: "Unable to load availability."
+    } finally {
+        isLoadingAvailability = false
+    }
+}
     var selectedTab by remember { mutableStateOf("Home") }
     var showProfile by remember { mutableStateOf(false) }
     val modes = listOf("Available", "Class", "Study", "Meeting", "Rest")
