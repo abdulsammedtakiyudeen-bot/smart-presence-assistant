@@ -218,12 +218,30 @@ fun SmartTaskManagerScreen(
                 }
             }
             item {
+                Text("What makes it smart", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("More than a checklist: a presence-aware planner that helps people remember, prepare and follow through.", color = TaskMuted, fontSize = 12.sp)
+            }
+            item { TaskBenefit(Icons.Default.NotificationsActive, "Smart reminder sequence", "Plan reminders before an event, as it approaches and when a task becomes overdue.") }
+            item { TaskBenefit(Icons.Default.Replay, "Missed-task recovery", "When a task is missed, get help moving it to a realistic new time instead of forgetting it.") }
+            item { TaskBenefit(Icons.Default.Timer, "Task-to-Focus connection", "Start a focus session for a task and keep the planned work connected to your productivity routine.") }
+            item { TaskBenefit(Icons.Default.HourglassTop, "Deadline countdowns", "See the time remaining before important assignments, exams, meetings and events.") }
+            item { TaskBenefit(Icons.Default.AccountTree, "Break big tasks into steps", "Turn a large assignment or project into smaller actions that are easier to begin and complete.") }
+            item { TaskBenefit(Icons.Default.EventAvailable, "Daily planning and conflict awareness", "See daily tasks and upcoming events together, with warnings when planned times overlap.") }
+            item { TaskBenefit(Icons.Default.Repeat, "Recurring routines", "Plan repeating classes, shifts, meetings, revision sessions and personal reminders.") }
+            item {
                 Surface(color = TaskPanel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("Smart planning tools", color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("Task reminders, missed-task recovery, deadline countdowns, task breakdown, recurring schedules and workload insights are part of the planned full experience. This first app-first build stores tasks locally; timed notifications and advanced automation will be added in the integration work.", color = TaskMuted, fontSize = 12.sp)
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("Free plan", color = TaskMint, fontWeight = FontWeight.Bold)
+                        Text("Up to 3 active tasks, basic reminders, task completion, a basic timetable and simple planning.", color = Color.White, fontSize = 12.sp)
+                        HorizontalDivider(color = TaskMuted.copy(alpha = .25f))
+                        Text("Premium plan", color = TaskMint, fontWeight = FontWeight.Bold)
+                        Text("Expanded task capacity, advanced reminder sequences, recurring reminder controls, missed-task recovery, task breakdown, advanced task-to-Focus tools, workload insights and extended planning.", color = Color.White, fontSize = 12.sp)
+                        Text("Eligible new accounts receive a 3-day Premium trial. After the trial, continued Premium access requires the $1.50 monthly or $18 yearly subscription. Trial eligibility and payment activation will be verified securely when backend checkout is connected.", color = TaskMuted, fontSize = 11.sp)
                     }
                 }
+            }
+            item {
+                Text("This app-first version saves tasks on this device. Scheduled reminder delivery, full calendar automation, smart rescheduling, conflict detection and secure Premium activation still need their dedicated implementation and backend/integration work.", color = TaskMuted, fontSize = 11.sp)
             }
         }
         if (info.isNotBlank()) item { Text(info, color = TaskMint, fontSize = 12.sp) }
@@ -270,5 +288,18 @@ fun SmartTaskManagerScreen(
             },
             dismissButton = { TextButton(onClick = { showAdd = false }) { Text("Cancel") } }
         )
+    }
+}
+
+@Composable
+private fun TaskBenefit(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, description: String) {
+    Surface(color = TaskPanel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+            Icon(icon, contentDescription = null, tint = TaskMint)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text(description, color = TaskMuted, fontSize = 12.sp)
+            }
+        }
     }
 }
