@@ -355,7 +355,7 @@ fun SmartTaskManagerScreen(
                 Text("What makes it smart", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text("More than a checklist: a presence-aware planner that helps people remember, prepare and follow through.", color = TaskMuted, fontSize = 12.sp)
             }
-            item { TaskBenefit(Icons.Default.NotificationsActive, "Smart reminder sequence", "Plan reminders before an event, as it approaches and when a task becomes overdue.") }
+            item { TaskBenefit(Icons.Default.NotificationsActive, "Task reminders", "Set a reminder before or at a task deadline. Student and work categories can also suggest a relevant availability mode.") }
             item { TaskBenefit(Icons.Default.Replay, "Missed-task recovery", "When a task is missed, get help moving it to a realistic new time instead of forgetting it.") }
             item { TaskBenefit(Icons.Default.Timer, "Task-to-Focus connection", "Start a focus session for a task and keep the planned work connected to your productivity routine.") }
             item { TaskBenefit(Icons.Default.HourglassTop, "Deadline countdowns", "See the time remaining before important assignments, exams, meetings and events.") }
@@ -375,7 +375,7 @@ fun SmartTaskManagerScreen(
                 }
             }
             item {
-                Text("This app-first version saves tasks on this device. Scheduled reminder delivery, full calendar automation, smart rescheduling, conflict detection and secure Premium activation still need their dedicated implementation and backend/integration work.", color = TaskMuted, fontSize = 11.sp)
+                Text("Tasks are currently saved on this device. Android schedules local reminders, but battery optimisation or notification settings can delay or suppress them. Advanced multi-stage reminders, a full timetable calendar and server-verified Premium access are still part of the remaining implementation.", color = TaskMuted, fontSize = 11.sp)
             }
         }
         if (info.isNotBlank()) item { Text(info, color = TaskMint, fontSize = 12.sp) }
