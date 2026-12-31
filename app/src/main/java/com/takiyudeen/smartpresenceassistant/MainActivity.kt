@@ -220,18 +220,54 @@ private fun SettingsScreen(mod: Modifier, onSignOut: ()->Unit) {
 
 @Composable
 private fun ProfileScreen(mod: Modifier, onOpenSettings: () -> Unit, onSignOut: () -> Unit) {
+    val context = LocalContext.current
     var profile by remember { mutableStateOf<UserProfile?>(null) }
+    var name by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var profession by remember { mutableStateOf("") }
+    var bio by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) { runCatching { AuthRepository.loadMyProfile() }.onSuccess { profile = it }.onFailure { message = it.message ?: "Profile unavailable" } }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch {
+            busy = true
+            runCatching {
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("Could not read selected image.")
+                AuthRepository.uploadMyAvatar(bytes)
+            }.onSuccess { profile = it; message = "Profile photo updated." }
+             .onFailure { message = it.message ?: "Upload failed. Check avatar storage configuration." }
+            busy = false
+        }
+    }
+    LaunchedEffect(Unit) {
+        runCatching { AuthRepository.loadMyProfile() }.onSuccess {
+            profile = it; name = it.displayName.orEmpty(); phone = it.phoneNumber.orEmpty(); profession = it.profession.orEmpty(); bio = it.bio.orEmpty()
+        }.onFailure { message = it.message ?: "Profile unavailable" }
+    }
     LazyColumn(mod.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
         item { Text("Profile", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold); Text("Your account and personal details", color = Muted) }
-        item { CardBox { Text(profile?.displayName?.ifBlank { "Your account" } ?: "Your account", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold); Text(profile?.phoneNumber ?: "Add a phone number in settings", color = Muted); Text(profile?.profession ?: "Profession not set", color = Muted); Text(profile?.bio ?: "Add a short introduction about yourself.", color = Muted); if (message.isNotBlank()) Text(message, color = Mint) } }
+        item { CardBox {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (!profile?.avatarUrl.isNullOrBlank()) AsyncImage(model = profile?.avatarUrl, contentDescription = "Your profile photo", modifier = Modifier.size(86.dp).clip(RoundedCornerShape(43.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                else Surface(modifier = Modifier.size(86.dp), shape = RoundedCornerShape(43.dp), color = Navy, border = BorderStroke(1.dp, Mint)) { Box(contentAlignment = Alignment.Center) { Text(name.trim().split(" ").lastOrNull()?.take(1)?.uppercase() ?: "U", color = Mint, fontSize = 30.sp, fontWeight = FontWeight.Bold) } }
+                Column(Modifier.weight(1f)) { Text(name.ifBlank { "Your profile" }, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold); Text("Profile photo and account details", color = Muted, fontSize = 12.sp); OutlinedButton(enabled = !busy, onClick = { avatarPicker.launch("image/*") }) { Icon(Icons.Default.PhotoCamera, null); Spacer(Modifier.width(6.dp)); Text(if (busy) "Please wait…" else "Change photo") } }
+            }
+        } }
+        item { CardBox {
+            Text("Personal information", color = Mint, fontWeight = FontWeight.Bold)
+            OutlinedTextField(name, { name = it }, label = { Text("Full name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(phone, { phone = it }, label = { Text("Phone number") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(profession, { profession = it }, label = { Text("Profession") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(bio, { bio = it }, label = { Text("About me") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+            Button(enabled = !busy, onClick = { scope.launch { busy = true; runCatching { AuthRepository.updateMyProfile(name, phone, profession, bio); AuthRepository.loadMyProfile() }.onSuccess { profile = it; message = "Profile saved." }.onFailure { message = it.message ?: "Could not save profile." }; busy = false } }, modifier = Modifier.fillMaxWidth()) { Text("Save profile") }
+            if (message.isNotBlank()) Text(message, color = Mint, fontSize = 12.sp)
+        } }
         item { CardBox { Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Settings, null, tint = Mint); Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text("Settings", color = Color.White, fontWeight = FontWeight.Bold); Text("Preferences, permissions, security and app information", color = Muted, fontSize = 12.sp) }; Icon(Icons.Default.ChevronRight, null, tint = Muted) }; Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) { Text("Open settings") } } }
         item { CardBox { Text("Premium", color = Mint, fontWeight = FontWeight.Bold); Text("Planned membership: $1.50/month or $18/year, with a 3-day trial for eligible new accounts.", color = Color.White); Text("Purchases are not enabled until secure checkout and server-side entitlement verification are connected.", color = Muted) } }
         item { OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) { Text("Sign out") } }
     }
 }
-
 @Composable
 private fun CallAssistantSettingsSection() {
     val context = LocalContext.current
