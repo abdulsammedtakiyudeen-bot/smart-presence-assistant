@@ -14,34 +14,81 @@ import androidx.core.app.NotificationCompat
 object TaskReminderManager {
     private const val CHANNEL_ID = "task_reminders"
     private const val ACTION = "com.takiyudeen.smartpresenceassistant.TASK_REMINDER"
+    private const val PREFS = "task_reminder_schedule"
+    private const val SCHEDULED_IDS = "scheduled_task_ids"
 
+    /**
+     * Reconciles the complete task list against AlarmManager. This also removes
+     * alarms for tasks that were deleted, completed, or no longer have a future reminder.
+     */
     fun sync(context: Context, tasks: List<SmartTask>) {
-        val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val appContext = context.applicationContext
+        val alarms = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val now = System.currentTimeMillis()
+        val scheduled = mutableSetOf<String>()
+
         tasks.forEach { task ->
             val due = task.dueLabel.toLongOrNull()
-            val minutes = Regex("([0-9]+) minutes before").find(task.reminder)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+            val minutes = Regex("([0-9]+) minutes before").find(task.reminder)
+                ?.groupValues?.get(1)?.toLongOrNull() ?: 0L
             val trigger = due?.minus(minutes * 60_000L)
-            val intent = Intent(context, TaskReminderReceiver::class.java).apply {
+            val intent = Intent(appContext, TaskReminderReceiver::class.java).apply {
                 action = ACTION
                 putExtra("task_id", task.id)
                 putExtra("task_title", task.title)
             }
-            val pending = PendingIntent.getBroadcast(context, task.id.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            if (task.completed || trigger == null || trigger <= System.currentTimeMillis()) {
+            val requestCode = task.id.hashCode()
+            val pending = PendingIntent.getBroadcast(
+                appContext,
+                requestCode,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            if (!task.completed && trigger != null && trigger > now) {
+                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending)
+                scheduled.add(task.id)
+            } else {
                 alarms.cancel(pending)
                 pending.cancel()
-            } else {
-                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending)
             }
         }
+
+        val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val previouslyScheduled = prefs.getStringSet(SCHEDULED_IDS, emptySet()).orEmpty()
+        (previouslyScheduled - scheduled).forEach { removedId ->
+            val cancelIntent = Intent(appContext, TaskReminderReceiver::class.java).apply {
+                action = ACTION
+                putExtra("task_id", removedId)
+            }
+            val pending = PendingIntent.getBroadcast(
+                appContext,
+                removedId.hashCode(),
+                cancelIntent,
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            )
+            if (pending != null) {
+                alarms.cancel(pending)
+                pending.cancel()
+            }
+        }
+        prefs.edit().putStringSet(SCHEDULED_IDS, scheduled).apply()
     }
 
     internal fun show(context: Context, title: String) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Task reminders", NotificationManager.IMPORTANCE_DEFAULT))
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "Task reminders", NotificationManager.IMPORTANCE_DEFAULT)
+            )
         }
-        val open = PendingIntent.getActivity(context, 7201, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val open = PendingIntent.getActivity(
+            context,
+            7201,
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
             .setContentTitle("Task reminder")
@@ -56,7 +103,10 @@ object TaskReminderManager {
 class TaskReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == "com.takiyudeen.smartpresenceassistant.TASK_REMINDER") {
-            TaskReminderManager.show(context, intent.getStringExtra("task_title") ?: "You have a task coming up.")
+            TaskReminderManager.show(
+                context,
+                intent.getStringExtra("task_title") ?: "You have a task coming up."
+            )
         }
     }
 }
