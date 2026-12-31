@@ -80,7 +80,7 @@ private fun PresenceApp(onSignOut: () -> Unit) {
             "Schedule" -> ScheduleScreen(Modifier.padding(pad))
             "Activity" -> ActivityScreen(Modifier.padding(pad))
             "Profile" -> ProfileScreen(Modifier.padding(pad), onOpenSettings = { tab = "Settings" }, onSignOut = onSignOut)
-            else -> SettingsScreen(Modifier.padding(pad), onSignOut)
+            else -> SettingsScreen(Modifier.padding(pad), onSignOut, onBack = { tab = "Profile" })
         }
     }
 }
@@ -198,10 +198,10 @@ private fun ActivityScreen(mod: Modifier) {
 }
 
 @Composable
-private fun SettingsScreen(mod: Modifier, onSignOut: () -> Unit) {
+private fun SettingsScreen(mod: Modifier, onSignOut: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     LazyColumn(mod.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
-        item { Text("Settings", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold); Text("Control how Smart Presence works on your device.", color = Muted) }
+        item { Row(verticalAlignment = Alignment.CenterVertically) { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back to profile", tint = Mint) }; Column { Text("Settings", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold); Text("Control how Smart Presence works on your device.", color = Muted) } } }
         item { CardBox {
             Text("Notifications", color = Mint, fontWeight = FontWeight.Bold)
             Text("Allow notifications for call-screening updates, focus completion and availability reminders.", color = Muted)
