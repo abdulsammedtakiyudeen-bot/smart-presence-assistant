@@ -1,5 +1,8 @@
 package com.takiyudeen.smartpresenceassistant
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import java.io.ByteArrayOutputStream
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.OtpType
 import io.github.jan.supabase.auth.auth
@@ -44,9 +47,39 @@ object AuthRepository {
     suspend fun uploadMyAvatar(bytes: ByteArray): UserProfile {
         require(bytes.isNotEmpty()) { "The selected image is empty." }
         require(bytes.size <= 5 * 1024 * 1024) { "Choose a profile photo smaller than 5 MB." }
+
+        // The storage path ends in .jpg, so normalize PNG/WebP/other picked images
+        // to real JPEG bytes before uploading. This keeps the file extension and
+        // the encoded image format consistent.
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        require(bounds.outWidth > 0 && bounds.outHeight > 0) {
+            "This image format could not be opened. Please choose another photo."
+        }
+        var sampleSize = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sampleSize > 1280) {
+            sampleSize *= 2
+        }
+        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+            ?: error("Could not process the selected profile photo.")
+        val jpegBytes = try {
+            ByteArrayOutputStream().use { output ->
+                check(bitmap.compress(Bitmap.CompressFormat.JPEG, 88, output)) {
+                    "Could not prepare the profile photo."
+                }
+                output.toByteArray()
+            }
+        } finally {
+            bitmap.recycle()
+        }
+        require(jpegBytes.size <= 5 * 1024 * 1024) {
+            "The processed profile photo is too large. Please choose a smaller image."
+        }
+
         val id = auth.currentUserOrNull()?.id ?: error("Please sign in first.")
         val path = "$id/avatar.jpg"
-        SupabaseClient.client.storage.from("avatars").upload(path, bytes) { upsert = true }
+        SupabaseClient.client.storage.from("avatars").upload(path, jpegBytes) { upsert = true }
         val url = SupabaseClient.client.storage.from("avatars").publicUrl(path) + "?v=" + System.currentTimeMillis()
         SupabaseClient.client.from("profiles").update({ set("avatar_url", url) }) { filter { eq("id", id) } }
         return loadMyProfile()
