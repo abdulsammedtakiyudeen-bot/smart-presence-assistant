@@ -185,7 +185,7 @@ LaunchedEffect(Unit) {
     modifier = Modifier.weight(1f).clickable {
         selectedMode = mode
 
-        kotlinx.coroutines.MainScope().launch {
+        scope.launch {
             try {
                 AvailabilityRepository.saveAvailability(mode)
                 availabilityError = ""
