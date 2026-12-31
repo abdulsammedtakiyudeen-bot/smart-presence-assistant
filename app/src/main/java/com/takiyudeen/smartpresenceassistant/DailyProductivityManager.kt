@@ -29,7 +29,7 @@ object DailyProductivityManager {
     private const val FOCUS_COUNT_DATE = "focus_count_date"
     private const val FOCUS_COUNT = "focus_count"
 
-    private fun prefs(context: Context) = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = AccountScopedPreferences.get(context, PREF)
 
     fun todayKey(): String = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
 
@@ -111,7 +111,7 @@ object DailyProductivityManager {
             .remove(FOCUS_MODE).remove(FOCUS_MINUTES).remove(FOCUS_TASK_ID).remove(FOCUS_TASK_TITLE).apply()
     }
 
-    fun focusEndAt(context: Context): Long = prefs(context).getLong(FOCUS_END, 0L)
+    fun cancelScheduledAlarms(context: Context) {\n        cancelMorningReminder(context)\n        stopFocus(context)\n    }\n\n    fun focusEndAt(context: Context): Long = prefs(context).getLong(FOCUS_END, 0L)
     fun previousMode(context: Context): String = prefs(context).getString(FOCUS_PREVIOUS, "Available") ?: "Available"
     fun focusMode(context: Context): String = prefs(context).getString(FOCUS_MODE, "Study") ?: "Study"
     fun focusMinutes(context: Context): Int = prefs(context).getInt(FOCUS_MINUTES, 25)
