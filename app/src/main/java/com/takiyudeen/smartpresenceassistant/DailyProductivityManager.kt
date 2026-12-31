@@ -1,0 +1,154 @@
+package com.takiyudeen.smartpresenceassistant
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+object DailyProductivityManager {
+    private const val PREF = "daily_productivity"
+    private const val CHECKIN_DATE = "checkin_date"
+    private const val REMINDER_ENABLED = "morning_reminder_enabled"
+    private const val REMINDER_HOUR = "morning_reminder_hour"
+    private const val REMINDER_MINUTE = "morning_reminder_minute"
+    private const val FOCUS_END = "focus_end_at"
+    private const val FOCUS_PREVIOUS = "focus_previous_mode"
+    private const val FOCUS_MODE = "focus_mode"
+    private const val FOCUS_MINUTES = "focus_minutes"
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+
+    fun todayKey(): String = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+
+    fun hasCheckedInToday(context: Context): Boolean =
+        prefs(context).getString(CHECKIN_DATE, null) == todayKey()
+
+    fun saveCheckIn(context: Context) {
+        prefs(context).edit().putString(CHECKIN_DATE, todayKey()).apply()
+    }
+
+    fun reminderEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(REMINDER_ENABLED, false)
+
+    fun reminderHour(context: Context): Int = prefs(context).getInt(REMINDER_HOUR, 7)
+    fun reminderMinute(context: Context): Int = prefs(context).getInt(REMINDER_MINUTE, 0)
+
+    fun setMorningReminder(context: Context, enabled: Boolean, hour: Int, minute: Int) {
+        prefs(context).edit()
+            .putBoolean(REMINDER_ENABLED, enabled)
+            .putInt(REMINDER_HOUR, hour)
+            .putInt(REMINDER_MINUTE, minute)
+            .apply()
+        if (enabled) scheduleMorningReminder(context) else cancelMorningReminder(context)
+    }
+
+    fun scheduleMorningReminder(context: Context) {
+        if (!reminderEnabled(context)) return
+        val calendar = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, reminderHour(context))
+            set(Calendar.MINUTE, reminderMinute(context))
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
+        }
+        val intent = Intent(context, DailyProductivityReceiver::class.java).setAction(ACTION_MORNING)
+        val pending = PendingIntent.getBroadcast(context, REQUEST_MORNING, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, calendar.timeInMillis, pending)
+    }
+
+    fun cancelMorningReminder(context: Context) {
+        val intent = Intent(context, DailyProductivityReceiver::class.java).setAction(ACTION_MORNING)
+        val pending = PendingIntent.getBroadcast(context, REQUEST_MORNING, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pending)
+    }
+
+    fun startFocus(context: Context, minutes: Int, focusMode: String, previousMode: String) {
+        val endAt = System.currentTimeMillis() + minutes * 60_000L
+        prefs(context).edit()
+            .putLong(FOCUS_END, endAt)
+            .putString(FOCUS_PREVIOUS, previousMode)
+            .putString(FOCUS_MODE, focusMode)
+            .putInt(FOCUS_MINUTES, minutes)
+            .apply()
+        val intent = Intent(context, DailyProductivityReceiver::class.java).setAction(ACTION_FOCUS_END)
+        val pending = PendingIntent.getBroadcast(context, REQUEST_FOCUS, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endAt, pending)
+    }
+
+    fun stopFocus(context: Context) {
+        val intent = Intent(context, DailyProductivityReceiver::class.java).setAction(ACTION_FOCUS_END)
+        val pending = PendingIntent.getBroadcast(context, REQUEST_FOCUS, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pending)
+        prefs(context).edit().remove(FOCUS_END).remove(FOCUS_PREVIOUS)
+            .remove(FOCUS_MODE).remove(FOCUS_MINUTES).apply()
+    }
+
+    fun focusEndAt(context: Context): Long = prefs(context).getLong(FOCUS_END, 0L)
+    fun previousMode(context: Context): String = prefs(context).getString(FOCUS_PREVIOUS, "Available") ?: "Available"
+    fun focusMode(context: Context): String = prefs(context).getString(FOCUS_MODE, "Study") ?: "Study"
+    fun focusMinutes(context: Context): Int = prefs(context).getInt(FOCUS_MINUTES, 25)
+
+    fun finishFocus(context: Context) {
+        val endAt = focusEndAt(context)
+        if (endAt == 0L || endAt > System.currentTimeMillis()) return
+        val previous = previousMode(context)
+        val minutes = focusMinutes(context)
+        stopFocus(context)
+        CallAssistantStore.setActiveMode(context, previous)
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching { AvailabilityRepository.saveAvailability(previous, "", null) }
+        }
+        PresenceNotifications.show(context, "Focus session complete", "Your previous presence has been restored.")
+        PresenceLocalStore.addHistory(context, "Focus session completed", "$minutes-minute session · restored $previous")
+    }
+
+    fun reschedule(context: Context) {
+        scheduleMorningReminder(context)
+        val endAt = focusEndAt(context)
+        if (endAt > 0L) {
+            if (endAt <= System.currentTimeMillis()) finishFocus(context)
+            else {
+                val intent = Intent(context, DailyProductivityReceiver::class.java).setAction(ACTION_FOCUS_END)
+                val pending = PendingIntent.getBroadcast(context, REQUEST_FOCUS, intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager)
+                    .setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endAt, pending)
+            }
+        }
+    }
+
+    const val ACTION_MORNING = "com.takiyudeen.smartpresenceassistant.MORNING_REMINDER"
+    const val ACTION_FOCUS_END = "com.takiyudeen.smartpresenceassistant.FOCUS_END"
+    private const val REQUEST_MORNING = 7301
+    private const val REQUEST_FOCUS = 7302
+}
+
+class DailyProductivityReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            DailyProductivityManager.ACTION_MORNING -> {
+                if (DailyProductivityManager.reminderEnabled(context)) {
+                    if (!DailyProductivityManager.hasCheckedInToday(context)) {
+                        PresenceNotifications.show(context, "Daily availability check-in", "Take a moment to confirm your presence for today.")
+                    }
+                    DailyProductivityManager.scheduleMorningReminder(context)
+                }
+            }
+            DailyProductivityManager.ACTION_FOCUS_END -> DailyProductivityManager.finishFocus(context)
+        }
+    }
+}
