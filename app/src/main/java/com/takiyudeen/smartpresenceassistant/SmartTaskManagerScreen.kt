@@ -99,7 +99,7 @@ fun SmartTaskManagerScreen(
     modifier: Modifier = Modifier,
     isPremium: Boolean = false,
     onOpenPremium: () -> Unit,
-    onStartFocus: (String) -> Unit
+    onStartFocus: (SmartTask) -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var audience by remember { mutableStateOf(SmartTaskStore.audience(context)) }
@@ -296,7 +296,7 @@ fun SmartTaskManagerScreen(
                         Text(dueDescription, color = if (due != null && due < now && !task.completed) Color(0xFFFFB36B) else TaskMint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         Text("Estimated time: ${task.estimateMinutes} min · Repeat: ${task.repeat}", color = TaskMuted, fontSize = 12.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (!task.completed) OutlinedButton(onClick = { onStartFocus(task.title) }) { Icon(Icons.Default.Timer, null); Spacer(Modifier.width(4.dp)); Text("Focus on this") }
+                            if (!task.completed) OutlinedButton(onClick = { onStartFocus(task) }) { Icon(Icons.Default.Timer, null); Spacer(Modifier.width(4.dp)); Text("Focus on this") }
                             if (!task.completed && due != null && due < now) OutlinedButton(onClick = { recoveryTask = task }) { Icon(Icons.Default.Replay, null); Spacer(Modifier.width(4.dp)); Text("Reschedule") }
                             TextButton(onClick = { update(tasks.filterNot { it.id == task.id }) }) { Text("Delete", color = TaskMuted) }
                         }
