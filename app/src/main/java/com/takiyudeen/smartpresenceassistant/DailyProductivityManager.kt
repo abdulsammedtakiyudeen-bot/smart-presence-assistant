@@ -112,7 +112,7 @@ object DailyProductivityManager {
         CoroutineScope(Dispatchers.IO).launch {
             runCatching { AvailabilityRepository.saveAvailability(previous, "", null) }
         }
-        PresenceNotifications.show(context, "Focus session complete", "Your previous presence has been restored.")
+        PresenceNotifications.show(context, "Focus session complete", "Your previous presence has been restored.", openActivityReport = false)
         PresenceLocalStore.addHistory(context, "Focus session completed", "$minutes-minute session · restored $previous")
     }
 
@@ -143,7 +143,7 @@ class DailyProductivityReceiver : BroadcastReceiver() {
             DailyProductivityManager.ACTION_MORNING -> {
                 if (DailyProductivityManager.reminderEnabled(context)) {
                     if (!DailyProductivityManager.hasCheckedInToday(context)) {
-                        PresenceNotifications.show(context, "Daily availability check-in", "Take a moment to confirm your presence for today.")
+                        PresenceNotifications.show(context, "Daily availability check-in", "Take a moment to confirm your presence for today.", openActivityReport = false)
                     }
                     DailyProductivityManager.scheduleMorningReminder(context)
                 }
