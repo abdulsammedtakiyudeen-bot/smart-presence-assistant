@@ -61,7 +61,7 @@ class MainActivity : ComponentActivity() {
                         intent.getBooleanExtra(EXTRA_OPEN_ACTIVITY_REPORT, false) -> "Activity"
                         intent.getBooleanExtra(EXTRA_OPEN_TASKS, false) -> "Tasks"
                         else -> "Home"
-                    }) { kotlinx.coroutines.MainScope().launch { AuthRepository.signOut(); loggedIn = false } }
+                    }) { TaskReminderManager.sync(this@MainActivity, emptyList()); kotlinx.coroutines.MainScope().launch { AuthRepository.signOut(); loggedIn = false } }
                     else -> AuthScreen { loggedIn = true }
                 }
             }
