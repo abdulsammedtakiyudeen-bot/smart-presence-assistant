@@ -16,6 +16,7 @@ class BootRescheduleReceiver : BroadcastReceiver() {
                 ScheduleAlarmManager.rescheduleAll(context)
                 DailyProductivityManager.reschedule(context)
                 AvailabilityReturnManager.reschedule(context)
+                TaskReminderManager.sync(context, SmartTaskStore.load(context))
 
                 Log.d(
                     "BootRescheduleReceiver",
