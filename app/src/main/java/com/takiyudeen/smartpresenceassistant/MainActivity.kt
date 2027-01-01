@@ -85,10 +85,10 @@ private fun PresenceApp(initialTab: String = "Home", onSignOut: () -> Unit) {
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(1500); mode = CallAssistantStore.activeMode(context) }
     Scaffold(containerColor = Navy, bottomBar = {
         NavigationBar(containerColor = Color(0xFF17191E), tonalElevation = 0.dp) {
-            listOf("Calls" to Icons.Default.Call, "Messages" to Icons.Default.Email, "Assistant" to Icons.Default.Security, "Premium" to Icons.Default.Star, "You" to Icons.Default.Person).forEach { (label, icon) ->
+            listOf("Calls" to Icons.Default.Call, "Messages" to Icons.Default.Email, "Caller Assistant" to Icons.Default.Security, "Premium" to Icons.Default.Star, "You" to Icons.Default.Person).forEach { (label, icon) ->
                 NavigationBarItem(selected = tab == label, onClick = { tab = label },
                     icon = { Icon(icon, contentDescription = label, modifier = Modifier.size(22.dp)) },
-                    label = { Text(label, fontSize = 10.sp, maxLines = 1) },
+                    label = { Text(if (label == "Caller Assistant") "Assistant" else label, fontSize = 10.sp, maxLines = 1) },
                     alwaysShowLabel = true,
                     colors = NavigationBarItemDefaults.colors(selectedIconColor = Color(0xFF2585FF), selectedTextColor = Color(0xFF2585FF), indicatorColor = Color(0xFF102A4E), unselectedIconColor = Muted, unselectedTextColor = Muted))
             }
