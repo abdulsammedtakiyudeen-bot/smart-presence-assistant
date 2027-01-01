@@ -544,7 +544,7 @@ private fun SettingsScreen(
                         OutlinedButton(onClick = {
                             context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
                         }, modifier = Modifier.fillMaxWidth()) { Text("Open notification settings") }
-                    } } }
+                    } }
                     item { CardBox {
                         Text("Scheduled reminders", color = Mint, fontWeight = FontWeight.Bold)
                         Text("Exact alarms may be needed for scheduled availability on supported Android versions.", color = Muted, fontSize = 12.sp)
@@ -552,7 +552,7 @@ private fun SettingsScreen(
                             if (Build.VERSION.SDK_INT >= 31) context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName)))
                             else context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
                         }, modifier = Modifier.fillMaxWidth()) { Text("Open alarm settings") }
-                    } } }
+                    } }
                     item {
                         val sounds = remember { AccountScopedPreferences.get(context, "focus_sound") }
                         var ticking by remember { mutableStateOf(sounds.getBoolean("tick", false)) }
@@ -578,18 +578,18 @@ private fun SettingsScreen(
                             RoleRow("Default phone app", RoleManager.ROLE_DIALER)
                             RoleRow("Call screening", RoleManager.ROLE_CALL_SCREENING)
                         } else Text("Call-screening role requires Android 10 or later.", color = Muted)
-                    } } }
+                    } }
                     item { CardBox {
                         Text("Call history", color = Mint, fontWeight = FontWeight.Bold)
                         Text("Call history is read from the device only when the required Android permission is granted. History filters and display are available in Calls.", color = Muted, fontSize = 12.sp)
-                    } } }
+                    } }
                 }
                 "Messaging" -> {
                     item { CardBox {
                         Text("SMS support", color = Mint, fontWeight = FontWeight.Bold)
                         Text("The full SMS inbox, conversation and compose experience is not implemented yet. Keep your current messaging app as the default SMS app for now.", color = Muted, fontSize = 13.sp)
                         Text("Automatic replies are configured under Caller Assistant and require SMS permission. A send request does not guarantee delivery.", color = Muted, fontSize = 12.sp)
-                    } } }
+                    } }
                 }
                 "Premium" -> item { CardBox {
                     Text("Smart Presence Premium", color = Mint, fontWeight = FontWeight.Bold)
