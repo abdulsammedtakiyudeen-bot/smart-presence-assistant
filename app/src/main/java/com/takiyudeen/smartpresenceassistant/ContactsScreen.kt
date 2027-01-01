@@ -141,7 +141,7 @@ fun CallsHub(modifier: Modifier) {
                             horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             CallsShortcut(Icons.Default.History, "Recent", page == 0) { page = 0 }
-                            CallsShortcut(Icons.Default.Contacts, "Contacts", false) { page = 1 }
+                            CallsShortcut(Icons.Default.Person, "Contacts", false) { page = 1 }
                             CallsShortcut(Icons.Default.Favorite, "Favourites", false) { page = 2 }
                         }
                     }
