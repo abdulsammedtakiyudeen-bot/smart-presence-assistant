@@ -83,29 +83,107 @@ private fun addContact(c: Context, number: String) {
         .setType(ContactsContract.RawContacts.CONTENT_TYPE).putExtra(ContactsContract.Intents.Insert.PHONE, number)) }
 }
 
+data class DialContactMatch(val name: String, val number: String, val contactId: Long)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DialPad(start: String = "", onKey: ((Char) -> Unit)? = null) {
     val c = LocalContext.current
     var number by remember { mutableStateOf(start) }
     var problem by remember { mutableStateOf("") }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { problem = placeCall(c, number) }
+    var contactsAllowed by remember { mutableStateOf(c.checkSelfPermission(READ_CONTACTS) == 0) }
+    var matches by remember { mutableStateOf(emptyList<DialContactMatch>()) }
+    var selectedAccount by remember { mutableStateOf<PhoneAccountHandle?>(null) }
+    var showSims by remember { mutableStateOf(false) }
+    val telecom = remember { c.getSystemService(TelecomManager::class.java) }
+    val accounts = remember { runCatching { telecom.callCapablePhoneAccounts }.getOrDefault(emptyList()) }
+    val askContacts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { contactsAllowed = it }
+    val askCall = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        if (it) problem = placeCall(c, number, selectedAccount) else problem = "Phone permission is needed to place a call."
+    }
+
+    LaunchedEffect(number, contactsAllowed) {
+        val digits = number.filter { it.isDigit() }
+        matches = if (contactsAllowed && digits.length >= 2) withContext(Dispatchers.IO) {
+            runCatching {
+                val found = mutableListOf<DialContactMatch>()
+                val uri = Uri.withAppendedPath(ContactsContract.CommonDataKinds.Phone.CONTENT_FILTER_URI, Uri.encode(number))
+                c.contentResolver.query(uri,
+                    arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                        ContactsContract.CommonDataKinds.Phone.NUMBER,
+                        ContactsContract.CommonDataKinds.Phone.CONTACT_ID),
+                    null, null, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC")?.use { cursor ->
+                    while (cursor.moveToNext() && found.size < 8) {
+                        found.add(DialContactMatch(
+                            cursor.getString(0) ?: "Unknown contact",
+                            cursor.getString(1) ?: "",
+                            cursor.getLong(2)
+                        ))
+                    }
+                }
+                found.distinctBy { it.number }
+            }.getOrDefault(emptyList())
+        } else emptyList()
+    }
+
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(number, fontSize = 30.sp)
+        Text(number.ifBlank { "Enter a number" }, fontSize = 30.sp, color = Color.White,
+            modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
+        if (matches.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                matches.forEach { match ->
+                    Row(Modifier.fillMaxWidth().clickable { number = match.number; matches = emptyList() }
+                        .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(34.dp).background(Color(0xFF263A58), CircleShape), Alignment.Center) {
+                            Text(match.name.take(1).uppercase(), color = Color.White)
+                        }
+                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                            Text(match.name, color = Color.White)
+                            Text(match.number, color = Color(0xFF9BAAC0), fontSize = 12.sp)
+                        }
+                        Text("Use", color = Color(0xFF3B8CFF), fontSize = 12.sp)
+                    }
+                }
+            }
+        } else if (number.filter { it.isDigit() }.length >= 2 && !contactsAllowed) {
+            TextButton(onClick = { askContacts.launch(READ_CONTACTS) }) { Text("Allow contacts to find matching numbers") }
+        }
         "123456789*0#".chunked(3).forEach { line ->
             Row { line.forEach { key ->
-                Box(Modifier.padding(5.dp).size(76.dp, 54.dp).background(Color(0xFF17181C), CircleShape).combinedClickable(
-                    onClick = { number += key; onKey?.invoke(key) },
-                    onLongClick = { if (key == '0') number += "+" }), Alignment.Center) { Text("$key", color = Color.White, fontSize = 24.sp) }
+                Box(Modifier.padding(5.dp).size(76.dp, 54.dp)
+                    .background(Color(0xFF17181C), CircleShape).combinedClickable(
+                        onClick = { number += key; onKey?.invoke(key); problem = "" },
+                        onLongClick = { if (key == '0') number += "+" }), Alignment.Center) {
+                    Text("$key", color = Color.White, fontSize = 24.sp)
+                }
             } }
         }
-        if (onKey == null) Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton({ addContact(c, number) }) { Text("Add contact") }
-            Button({ ask.launch(CALL_PHONE) }) { Text("Call") }
-            Text("⌫", Modifier.combinedClickable(onClick = { number = number.dropLast(1) }, onLongClick = { number = "" }).padding(20.dp), fontSize = 24.sp)
+        if (onKey == null) {
+            if (accounts.size > 1) {
+                TextButton(onClick = { showSims = true }) {
+                    Icon(Icons.Default.SimCard, null, tint = Color(0xFF3B8CFF))
+                    Spacer(Modifier.width(6.dp))
+                    Text(selectedAccount?.let { telecom.getPhoneAccount(it)?.label?.toString() } ?: "Choose SIM",
+                        color = Color(0xFF3B8CFF))
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                TextButton(onClick = { if (number.isNotBlank()) addContact(c, number) }, enabled = number.isNotBlank()) { Text("Add contact") }
+                Button(onClick = { askCall.launch(CALL_PHONE) }, enabled = number.isNotBlank()) {
+                    Icon(Icons.Default.Call, null); Spacer(Modifier.width(6.dp)); Text("Call")
+                }
+                Text("⌫", Modifier.combinedClickable(onClick = { number = number.dropLast(1) },
+                    onLongClick = { number = "" }).padding(20.dp), color = Color.White, fontSize = 24.sp)
+            }
         }
-        if (problem.isNotBlank()) Text(problem)
+        if (problem.isNotBlank()) Text(problem, color = Color(0xFFFF8A80), modifier = Modifier.padding(8.dp))
     }
+    if (showSims) AlertDialog(onDismissRequest = { showSims = false }, title = { Text("Choose SIM") },
+        text = { Column { accounts.forEach { account ->
+            TextButton(onClick = { selectedAccount = account; showSims = false }, modifier = Modifier.fillMaxWidth()) {
+                Text(telecom.getPhoneAccount(account)?.label?.toString() ?: "SIM")
+            }
+        } } }, confirmButton = { TextButton(onClick = { showSims = false }) { Text("Close") } })
 }
 
 @Composable
