@@ -66,9 +66,5 @@
   <intent-filter><action android:name="android.intent.action.DIAL"/>
     <category android:name="android.intent.category.DEFAULT"/><data android:scheme="tel"/></intent-filter>
 </activity>
-<receiver android:name=".SmsReplyReceiver" android:exported="true"
-    android:permission="android.permission.BROADCAST_SMS">
-  <intent-filter><action android:name="android.provider.Telephony.SMS_RECEIVED"/></intent-filter>
-</receiver>
     </application>
 </manifest>
