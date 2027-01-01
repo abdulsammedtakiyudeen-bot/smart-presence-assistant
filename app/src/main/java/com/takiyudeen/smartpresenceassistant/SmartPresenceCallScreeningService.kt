@@ -13,7 +13,8 @@ class SmartPresenceCallScreeningService : CallScreeningService() {
             return
         }
 
-        if (!CallAssistantStore.isScreeningEnabled(this) ||
+        if (isException(this, callDetails.handle?.schemeSpecificPart) ||
+            !CallAssistantStore.isScreeningEnabled(this) ||
             CallAssistantStore.activeMode(this).equals("Available", ignoreCase = true)
         ) {
             respondToCall(callDetails, allowCall)
@@ -21,8 +22,8 @@ class SmartPresenceCallScreeningService : CallScreeningService() {
         }
 
         val selectedAction = CallAssistantStore.screeningAction(this)
-        val reject = selectedAction == "REJECT"
-        val allow = selectedAction == "ANSWER"
+        val reject = selectedAction == "REJECT" && !voiceAnswerOn(this)
+        val allow = selectedAction == "ANSWER" || voiceAnswerOn(this)
         val response = if (allow) {
             // CallScreeningService cannot answer a call. ANSWER is deliberately
             // pass-through here: let the phone ring normally without rejecting or silencing it.

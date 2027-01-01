@@ -170,6 +170,7 @@ fun SmartTaskManagerScreen(
         update(tasks.map { if (it.id == task.id) it.copy(completed = true) else it } + nextOccurrence)
     }
 
+    var query by remember { mutableStateOf("") }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp),
@@ -301,7 +302,10 @@ fun SmartTaskManagerScreen(
                     else -> true
                 }
             }
-            val visible = tasks.filter(::belongsInFilter).sortedBy { dueTime(it) ?: Long.MAX_VALUE }
+            item { androidx.compose.material3.OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
+                label = { Text("Search tasks") },
+                textStyle = androidx.compose.ui.text.TextStyle(color = androidx.compose.ui.graphics.Color.White)) }
+            val visible = tasks.filter(::belongsInFilter).filter { it.title.contains(query, true) || it.details.contains(query, true) }.sortedBy { dueTime(it) ?: Long.MAX_VALUE }
             if (visible.isEmpty()) item {
                 Text(when (filter) { "Today" -> "No tasks scheduled for today."; "Week" -> "No tasks scheduled for the next seven days."; "Upcoming" -> "No upcoming tasks yet."; "Overdue" -> "You are all caught up. No overdue tasks."; else -> "No completed tasks yet." }, color = TaskMuted)
             }

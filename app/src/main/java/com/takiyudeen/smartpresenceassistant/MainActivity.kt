@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
                         ScheduleAlarmManager.cancelForSignOut(this@MainActivity)
                         AvailabilityReturnManager.cancelForSignOut(this@MainActivity)
                         kotlinx.coroutines.MainScope().launch {
+                            getSharedPreferences("account_hint", MODE_PRIVATE).edit().clear().apply()
                             AuthRepository.signOut()
                             loggedIn = false
                         }
@@ -99,9 +100,13 @@ private fun PresenceApp(initialTab: String = "Home", onSignOut: () -> Unit) {
             }
         }
     }) { pad ->
-        when(tab) {
-            "Home" -> HomeScreen(Modifier.padding(pad), mode, { new -> mode = new; CallAssistantStore.setActiveMode(context, new); scope.launch { runCatching { AvailabilityRepository.saveAvailability(new, custom, returnAt); AvailabilityReturnManager.schedule(context, returnAt) }.onFailure { error = it.message ?: "Save failed" }; PresenceLocalStore.addHistory(context, "Presence changed", "Changed to $new") } }, custom, { custom = it }, returnAt, { returnAt = it }, error, { scope.launch { runCatching { AvailabilityRepository.saveAvailability(mode, custom, returnAt); AvailabilityReturnManager.schedule(context, returnAt) }.onSuccess { error = "Saved successfully." }.onFailure { error = it.message ?: "Save failed." } } }, onSignOut, taskToFocus, { taskToFocus = null }, onOpenPremium = { tab = "Premium" })
-            "Tasks" -> SmartTaskManagerScreen(Modifier.padding(pad), isPremium = false, onOpenPremium = { tab = "Premium" }, onStartFocus = { task -> taskToFocus = task; tab = "Home" })
+        val setMode: (String) -> Unit = { new -> mode = new; CallAssistantStore.setActiveMode(context, new); scope.launch { runCatching { AvailabilityRepository.saveAvailability(new, custom, returnAt); AvailabilityReturnManager.schedule(context, returnAt) }.onFailure { error = it.message ?: "Save failed" }; PresenceLocalStore.addHistory(context, "Presence changed", "Changed to $new") } }
+ androidx.activity.compose.BackHandler(tab != "Home") { tab = "Home" }
+ when(tab) {
+            "Home" -> HomeScreen(Modifier.padding(pad), mode, setMode, custom, { custom = it }, returnAt, { returnAt = it }, error, { scope.launch { runCatching { AvailabilityRepository.saveAvailability(mode, custom, returnAt); AvailabilityReturnManager.schedule(context, returnAt) }.onSuccess { error = "Saved successfully." }.onFailure { error = it.message ?: "Save failed." } } }, onSignOut, taskToFocus, { taskToFocus = null }, onOpenPremium = { tab = "Premium" }, onOpen = { tab = it })
+            "Productivity" -> ProductivityPage(Modifier.padding(pad), mode, setMode, taskToFocus, { taskToFocus = null }, { tab = "Premium" })
+            "Calls" -> CallsPage(Modifier.padding(pad), mode, setMode)
+            "Tasks" -> SmartTaskManagerScreen(Modifier.padding(pad), isPremium = false, onOpenPremium = { tab = "Premium" }, onStartFocus = { task -> taskToFocus = task; tab = "Productivity" })
             "Schedule" -> ScheduleScreen(Modifier.padding(pad))
             "Activity" -> ActivityScreen(Modifier.padding(pad))
             "Profile" -> ProfileScreen(Modifier.padding(pad), onOpenSettings = { tab = "Settings" }, onOpenPremium = { tab = "Premium" }, onSignOut = onSignOut)
@@ -112,12 +117,12 @@ private fun PresenceApp(initialTab: String = "Home", onSignOut: () -> Unit) {
 }
 
 @Composable
-private fun HomeScreen(mod: Modifier, mode: String, onMode: (String)->Unit, custom: String, onCustom: (String)->Unit, returnAt: String?, onReturn: (String)->Unit, error: String, onSave: ()->Unit, onSignOut: ()->Unit, taskToFocus: SmartTask?, onTaskFocusStarted: () -> Unit, onOpenPremium: () -> Unit) {
+private fun HomeScreen(mod: Modifier, mode: String, onMode: (String)->Unit, custom: String, onCustom: (String)->Unit, returnAt: String?, onReturn: (String)->Unit, error: String, onSave: ()->Unit, onSignOut: ()->Unit, taskToFocus: SmartTask?, onTaskFocusStarted: () -> Unit, onOpenPremium: () -> Unit, onOpen: (String) -> Unit) {
     val context = LocalContext.current
     var profile by remember { mutableStateOf<UserProfile?>(null) }
     LaunchedEffect(Unit) { runCatching { AuthRepository.loadMyProfile() }.onSuccess { profile = it } }
-    val greetingName = profile?.displayName?.trim()?.split(" ")?.lastOrNull()?.takeIf { it.isNotBlank() } ?: "there"
-    val modes = listOf("Available", "Class", "Study", "Meeting", "Rest", "Custom")
+    val greetingName = profile?.displayName?.trim()?.split(" ")?.firstOrNull()?.takeIf { it.isNotBlank() } ?: "there"
+    val modes = listOf("Available", "Class", "Study", "Meeting", "Rest", "Driving", "Custom")
     var returnSeconds by remember { mutableLongStateOf(0L) }
     LaunchedEffect(returnAt) {
         while (!returnAt.isNullOrBlank()) {
@@ -129,9 +134,20 @@ private fun HomeScreen(mod: Modifier, mode: String, onMode: (String)->Unit, cust
     }
     LazyColumn(mod.padding(horizontal = 18.dp), contentPadding = PaddingValues(vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { if (!profile?.avatarUrl.isNullOrBlank()) { AsyncImage(model = profile?.avatarUrl, contentDescription = "Profile photo", modifier = Modifier.size(54.dp).clip(RoundedCornerShape(27.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop) } else { Surface(modifier = Modifier.size(54.dp), shape = RoundedCornerShape(27.dp), color = Panel, border = BorderStroke(1.dp, Mint.copy(alpha = 0.5f))) { Box(contentAlignment = Alignment.Center) { Text(greetingName.take(1).uppercase(), color = Mint, fontSize = 22.sp, fontWeight = FontWeight.Bold) } } }; Column(Modifier.weight(1f)) { Text("Hi $greetingName,", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold); Text("Your time, respected.", color = Muted, fontSize = 13.sp) }; Icon(Icons.Default.VerifiedUser, contentDescription = "Smart Presence Assistant", tint = Mint) } }
+        item {
+            val open = SmartTaskStore.load(context).count { !it.completed }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(Triple("Daily Productivity Intelligence", "Focus timer and reports", "Productivity"),
+                    Triple("Smart Task Manager", "$open tasks to do", "Tasks"),
+                    Triple("Call & Message Assistant", "Current mode: $mode", "Calls")).forEach { (title, sub, page) ->
+                    Surface({ onOpen(page) }, Modifier.fillMaxWidth(), color = Panel, shape = RoundedCornerShape(18.dp)) {
+                        Column(Modifier.padding(18.dp)) { Text(title, color = Mint, fontWeight = FontWeight.Bold); Text(sub, color = Color.White) }
+                    }
+                }
+            }
+        }
         item { CardBox { Text("CURRENT PRESENCE", color = Muted, fontSize = 11.sp); Text(mode, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold); Text(if(mode == "Available") "You're open to calls and messages." else "Your selected presence is active.", color = Muted) } }
         item { Text("Choose your mode", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
-        item { DailyProductivitySection(mode, onMode, taskToFocus, onTaskFocusStarted, isPremium = false, onOpenPremium = onOpenPremium) }
         item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { modes.chunked(2).forEach { pair -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { pair.forEach { m -> Surface(Modifier.weight(1f).clickable { onMode(m) }, color = if(mode == m) Mint else Panel, shape = RoundedCornerShape(14.dp)) { Text(m, color = if(mode == m) Navy else Color.White, modifier = Modifier.padding(17.dp), fontWeight = FontWeight.SemiBold) } }; if(pair.size == 1) Spacer(Modifier.weight(1f)) } } } }
         item { Text("Custom message", color = Color.White, fontWeight = FontWeight.Bold); OutlinedTextField(custom, onCustom, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Add a message people can see") }, minLines = 2) }
         item { Text("Automatic return", color = Color.White, fontWeight = FontWeight.Bold); Text(returnAt ?: "No return time set", color = Muted); if (!returnAt.isNullOrBlank()) Text(if (returnSeconds > 0L) "Returns to Available in %02d:%02d:%02d".format(returnSeconds / 3600L, (returnSeconds % 3600L) / 60L, returnSeconds % 60L) else "Return time reached. Save or refresh your presence.", color = Mint, fontWeight = FontWeight.SemiBold); Button(onClick = { val c = Calendar.getInstance(); DatePickerDialog(context, { _, y, mo, d -> c.set(y,mo,d); TimePickerDialog(context,{ _, h, mi -> c.set(Calendar.HOUR_OF_DAY,h); c.set(Calendar.MINUTE,mi); onReturn(c.time.toInstant().toString()) },c.get(Calendar.HOUR_OF_DAY),c.get(Calendar.MINUTE),false).show() },c.get(Calendar.YEAR),c.get(Calendar.MONTH),c.get(Calendar.DAY_OF_MONTH)).show() }, modifier = Modifier.fillMaxWidth()) { Text("Choose return date and time") } }
@@ -159,6 +175,41 @@ private fun DailyProductivitySection(mode: String, onMode: (String) -> Unit, tas
     var soundEnabled by remember { mutableStateOf(DailyProductivityManager.focusSoundEnabled(context)) }
     var associatedTask by remember { mutableStateOf(DailyProductivityManager.focusTaskTitle(context)) }
     val running = endAt > System.currentTimeMillis()
+    val pauseStore = remember { AccountScopedPreferences.get(context, "focus_pause") }
+    var pausedLeft by remember { mutableIntStateOf(pauseStore.getInt("left", 0)) }
+    var timerHidden by remember { mutableStateOf(false) }
+    val paused = pausedLeft > 0 && !running
+    fun clearPause() { pauseStore.edit().clear().apply(); pausedLeft = 0 }
+    fun endSession() {
+        val back = if (paused) pauseStore.getString("previous", "Available") ?: "Available" else previousMode
+        DailyProductivityManager.stopFocus(context); clearPause()
+        endAt = 0L; secondsLeft = minutes * 60; associatedTask = null; onMode(back)
+        status = "Stopped. Previous presence restored."
+        PresenceLocalStore.addHistory(context, "Focus session interrupted", "Previous presence restored")
+    }
+    if ((running || paused) && !timerHidden) FocusFullScreen(
+        if (paused) pausedLeft else secondsLeft,
+        (if (paused) pauseStore.getInt("minutes", minutes) else minutes) * 60,
+        associatedTask ?: pauseStore.getString("task", null), paused, soundEnabled,
+        onSound = { soundEnabled = it; DailyProductivityManager.setFocusSoundEnabled(context, it) },
+        onPause = {
+            pausedLeft = secondsLeft
+            pauseStore.edit().putInt("left", secondsLeft).putInt("minutes", minutes)
+                .putString("previous", previousMode).putString("mode", focusMode)
+                .putString("task", associatedTask).apply()
+            DailyProductivityManager.stopFocus(context); endAt = 0L
+        },
+        onResume = {
+            minutes = pauseStore.getInt("minutes", minutes)
+            previousMode = pauseStore.getString("previous", "Available") ?: "Available"
+            focusMode = pauseStore.getString("mode", focusMode) ?: focusMode
+            associatedTask = pauseStore.getString("task", null)
+            secondsLeft = pausedLeft
+            DailyProductivityManager.startFocus(context, minutes, focusMode, previousMode,
+                taskTitle = associatedTask, seconds = pausedLeft, resumed = true)
+            endAt = DailyProductivityManager.focusEndAt(context); clearPause()
+        },
+        onEnd = { endSession() }, onHide = { timerHidden = true })
 
     LaunchedEffect(Unit) {
         DailyProductivityManager.reschedule(context)
@@ -179,7 +230,7 @@ private fun DailyProductivitySection(mode: String, onMode: (String) -> Unit, tas
     }
 
     LaunchedEffect(secondsLeft, running, soundEnabled) {
-        if (running && soundEnabled && secondsLeft in 1..10) FocusTimerSound.playTick()
+        if (running && AccountScopedPreferences.get(context, "focus_sound").getBoolean("tick", false) && secondsLeft in 1..10) FocusTimerSound.playTick()
     }
 
     LaunchedEffect(endAt) {
@@ -270,7 +321,8 @@ private fun DailyProductivitySection(mode: String, onMode: (String) -> Unit, tas
         }
         Text("%02d:%02d".format(secondsLeft / 60, secondsLeft % 60), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(enabled = !running && !freeFocusLimitReached, onClick = {
+            Button(enabled = !running && !paused && !freeFocusLimitReached, onClick = {
+                timerHidden = false
                 previousMode = mode
                 secondsLeft = minutes * 60
                 endAt = System.currentTimeMillis() + minutes * 60_000L
@@ -292,6 +344,7 @@ private fun DailyProductivitySection(mode: String, onMode: (String) -> Unit, tas
                 PresenceLocalStore.addHistory(context, "Focus session interrupted", "Stopped after a partial session · Previous presence restored" + (stoppedTask?.let { " · Task: $it" } ?: ""))
             }, modifier = Modifier.weight(1f)) { Text("Stop & restore") }
         }
+        if (running || paused) TextButton({ timerHidden = false }) { Text("Open full-screen timer") }
         if (status.isNotBlank()) Text(status, color = Mint, fontSize = 12.sp)
         Text("Focus sessions and reminders use Android alarms. Notifications may require permission in Android settings.", color = Muted, fontSize = 11.sp)
     }
@@ -430,6 +483,19 @@ private fun SettingsScreen(mod: Modifier, onSignOut: () -> Unit, onBack: () -> U
             Button(onClick = { if (Build.VERSION.SDK_INT >= 31) context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName))) }, modifier = Modifier.fillMaxWidth()) { Text("Open alarm settings") }
         } }
         item { CallAssistantSettingsSection() }
+        item {
+            val sounds = remember { AccountScopedPreferences.get(context, "focus_sound") }
+            var ticking by remember { mutableStateOf(sounds.getBoolean("tick", false)) }
+            var finish by remember { mutableStateOf(DailyProductivityManager.focusSoundEnabled(context)) }
+            CardBox { Text("Focus sounds", color = Mint, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("Ticking (last 10s)  ", color = Color.White)
+                    Switch(ticking, { ticking = it; sounds.edit().putBoolean("tick", it).apply() }) }
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("Finish sound  ", color = Color.White)
+                    Switch(finish, { finish = it; DailyProductivityManager.setFocusSoundEnabled(context, it) }) }
+            }
+        }
+        item { CardBox { Text("Help", color = Mint, fontWeight = FontWeight.Bold)
+            Text("Calls not handled? Choose a mode other than Available, turn on call screening and allow contacts. Replies use your SMS credit. Your voice recording stays on this phone.", color = Muted) } }
         item { CardBox { Text("Account security", color = Mint, fontWeight = FontWeight.Bold); Text("Password recovery is available from the sign-in screen. Use the same email address registered to your account.", color = Muted) } }
         item { CardBox { Column(Modifier.fillMaxWidth().clickable(onClick = onOpenPremium), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text("Premium membership", color = Mint, fontWeight = FontWeight.Bold); Text("$1.50/month or $18/year · 3-day trial for eligible new accounts", color = Color.White); Text("View plans", color = Mint, fontWeight = FontWeight.SemiBold) } } }
         item { CardBox { Text("About Smart Presence Assistant", color = Mint, fontWeight = FontWeight.Bold); Text("A calmer way to communicate your availability.", color = Color.White); Text("Created by Nexus Technologies.", color = Muted); Text("Version 1.1.1", color = Muted) } }
@@ -695,11 +761,72 @@ private fun CallAssistantSettingsSection() {
             fontSize = 12.sp
         )
         if (status.isNotBlank()) Text(status, color = Mint, fontSize = 12.sp)
+        CallExtras()
     }
 }
 @Composable
 private fun CardBox(content: @Composable ColumnScope.()->Unit) {
     Surface(color=Panel, shape=RoundedCornerShape(18.dp), modifier=Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement=Arrangement.spacedBy(8.dp), content=content)
+    }
+}
+
+@Composable
+private fun ProductivityPage(mod: Modifier, mode: String, onMode: (String) -> Unit, task: SmartTask?, onStarted: () -> Unit, onPremium: () -> Unit) {
+    val context = LocalContext.current
+    val tasks = SmartTaskStore.load(context)
+    val now = System.currentTimeMillis()
+    val sessions = PresenceLocalStore.history(context).filter { it.title == "Focus session completed" }
+    val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+    val week = (6 downTo 0).map { back ->
+        val d = day.format(java.util.Date(now - back * 86_400_000L))
+        d.takeLast(5) to sessions.filter { it.time.startsWith(d) }.sumOf { it.detail.substringBefore("-").toIntOrNull() ?: 0 }
+    }
+    LazyColumn(mod.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item { Text("Daily Productivity", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+        item { CardBox {
+            val done = tasks.count { it.completed }
+            val late = tasks.count { !it.completed && (it.dueLabel.toLongOrNull() ?: Long.MAX_VALUE) < now }
+            Text("$done completed · ${tasks.size - done} pending · $late overdue", color = Color.White)
+            Text("Focus minutes, last 7 days", color = Mint)
+            if (week.all { it.second == 0 }) Text("Finish a focus session to see your trend.", color = Muted)
+            else week.forEach { (label, minutes) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("$label  ", color = Muted, fontSize = 12.sp)
+                    Surface(Modifier.width((minutes * 150 / week.maxOf { it.second }).dp).height(10.dp), color = Mint) {}
+                    Text("  $minutes", color = Color.White, fontSize = 12.sp)
+                }
+            }
+        } }
+        item { DailyProductivitySection(mode, onMode, task, onStarted, isPremium = false, onOpenPremium = onPremium) }
+    }
+}
+
+@Composable
+private fun CallsPage(mod: Modifier, mode: String, onMode: (String) -> Unit) {
+    val context = LocalContext.current
+    var number by remember { mutableStateOf("") }
+    var allowed by remember { mutableStateOf(callExceptions(context)) }
+    fun save(next: Set<String>) {
+        AccountScopedPreferences.get(context, "call_exceptions").edit().putStringSet("numbers", next).apply(); allowed = next
+    }
+    LazyColumn(mod.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item { Text("Call & Message Assistant", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+        item { CardBox { Text("Mode: $mode", color = Color.White)
+            listOf("Available", "Class", "Study", "Meeting", "Rest", "Driving", "Custom").chunked(3).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { row.forEach { m -> FilterChip(mode == m, { onMode(m) }, { Text(m, color = Mint) }) } }
+            } } }
+        item { ActivationCard(mode) }
+        item {
+            var text by remember(mode) { mutableStateOf(modeMessage(context, mode)) }
+            CardBox { Text("Reply for $mode mode", color = Mint)
+                OutlinedTextField(text, { text = it; saveModeMessage(context, mode, it) }, label = { Text("Blank uses your general reply") }) }
+        }
+        item { CallAssistantSettingsSection() }
+        item { CardBox { Text("Always allow these numbers", color = Mint)
+            OutlinedTextField(number, { number = it }, label = { Text("Phone number") })
+            Button({ val key = number.filter { it.isDigit() }.takeLast(9); if (key.length == 9) { save(allowed + key); number = "" } }) { Text("Add") }
+            allowed.forEach { n -> TextButton({ save(allowed - n) }) { Text("Remove …$n") } }
+        } }
     }
 }
