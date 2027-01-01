@@ -18,7 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Dialpad
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -92,7 +92,7 @@ fun CallsHub(modifier: Modifier) {
                 onClick = { showDialPad = true },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp),
                 containerColor = Color(0xFF3988FF), contentColor = Color.White
-            ) { Icon(Icons.Default.Dialpad, contentDescription = "Open dial pad") }
+            ) { Icon(Icons.Default.GridView, contentDescription = "Open dial pad") }
         }
     }
 }
