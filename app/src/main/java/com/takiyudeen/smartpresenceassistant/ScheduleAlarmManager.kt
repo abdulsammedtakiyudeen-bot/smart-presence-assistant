@@ -16,13 +16,23 @@ object ScheduleAlarmManager {
     private const val ACTIVE_ID = "active_schedule_id"
     private const val REQUEST_CODE = 1001
 
-    private data class Occurrence(val start: Long, val end: Long, val schedule: PresenceSchedule)\n\n    private fun prefs(context: Context) = AccountScopedPreferences.get(context, PREFS)
+    private data class Occurrence(val start: Long, val end: Long, val schedule: PresenceSchedule)
+
+    private fun prefs(context: Context) = AccountScopedPreferences.get(context, PREFS)
 
     fun rescheduleAll(context: Context) = reconcile(context)
 
     fun armNext(context: Context) = reconcile(context)
 
-    fun cancelForSignOut(context: Context) {\n        val pending = PendingIntent.getBroadcast(context, REQUEST_CODE,\n            Intent(context, PresenceAlarmReceiver::class.java).setAction("com.takiyudeen.smartpresenceassistant.SCHEDULE_RECONCILE"),\n            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)\n        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pending)\n        prefs(context).edit().remove(BASELINE).remove(ACTIVE_ID).apply()\n    }\n\n    fun reconcile(context: Context) {
+    fun cancelForSignOut(context: Context) {
+        val pending = PendingIntent.getBroadcast(context, REQUEST_CODE,
+            Intent(context, PresenceAlarmReceiver::class.java).setAction("com.takiyudeen.smartpresenceassistant.SCHEDULE_RECONCILE"),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pending)
+        prefs(context).edit().remove(BASELINE).remove(ACTIVE_ID).apply()
+    }
+
+    fun reconcile(context: Context) {
         val now = System.currentTimeMillis()
         val schedules = PresenceLocalStore.schedules(context).filter { it.enabled && it.days.isNotEmpty() }
         val occurrences = mutableListOf<Occurrence>()
