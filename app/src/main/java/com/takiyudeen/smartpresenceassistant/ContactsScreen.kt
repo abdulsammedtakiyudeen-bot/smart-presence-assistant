@@ -83,14 +83,14 @@ fun CallsHub(modifier: Modifier) {
 }
 
 @Composable
-fun ContactsScreen(modifier: Modifier, favourites: Boolean) {
+fun ContactsScreen(modifier: Modifier, favourites: Boolean, externalQuery: String = "") {
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
     var granted by remember { mutableStateOf(c.checkSelfPermission(READ_CONTACTS) == 0) }
     var version by remember { mutableStateOf(0) }
     var people by remember { mutableStateOf<List<Person>?>(null) }
-    var query by remember { mutableStateOf("") }
+    var query by remember(externalQuery) { mutableStateOf(externalQuery) }
     var byLast by remember { mutableStateOf(false) }
     var chosen by remember { mutableStateOf<Long?>(null) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
@@ -111,8 +111,6 @@ fun ContactsScreen(modifier: Modifier, favourites: Boolean) {
                 Text("Allow contacts to list and search them. They stay on this phone.")
                 Button({ ask.launch(READ_CONTACTS) }) { Text("Allow contacts") }
             } else {
-                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search name or number") },
-                    trailingIcon = { if (query.isNotEmpty()) TextButton({ query = "" }) { Text("✕") } })
                 TextButton({ byLast = !byLast }) { Text(if (byLast) "Sorted by last name" else "Sorted by first name") }
                 val digits = query.filter { it.isDigit() }
                 fun label(p: Person) = if (byLast) p.alt.ifBlank { p.name } else p.name
