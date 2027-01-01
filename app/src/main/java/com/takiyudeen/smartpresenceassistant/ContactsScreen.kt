@@ -65,6 +65,7 @@ fun CallsHub(modifier: Modifier) {
     var page by remember { mutableStateOf(0) }
     var search by remember { mutableStateOf("") }
     var showDialPad by remember { mutableStateOf(false) }
+    BackHandler(enabled = showDialPad) { showDialPad = false }
     Column(modifier.fillMaxSize().background(Color.Black)) {
         OutlinedTextField(value = search, onValueChange = { search = it },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
@@ -82,7 +83,7 @@ fun CallsHub(modifier: Modifier) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 showDialPad -> Column(Modifier.fillMaxSize().padding(16.dp)) {
-                    TextButton(onClick = { showDialPad = false }) { Text("← Recent calls") }
+                    TextButton(onClick = { showDialPad = false }) { Text("← Back to calls", color = Color(0xFF7EB8FF)) }
                     DialPad()
                 }
                 page == 0 -> CallsScreen(Modifier.fillMaxSize(), showSearch = false, externalQuery = search, showDialPadButton = false)
