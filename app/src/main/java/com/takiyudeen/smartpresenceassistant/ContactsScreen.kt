@@ -104,7 +104,7 @@ fun CallsHub(modifier: Modifier) {
 @Composable
 private fun CallsShortcut(symbol: String, label: String, selected: Boolean, onClick: () -> Unit) {
     Column(
-        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 5.dp),
+        Modifier.width(76.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
