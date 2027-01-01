@@ -63,22 +63,36 @@ private fun ContactAvatar(p: Person, size: Int) {
 fun CallsHub(modifier: Modifier) {
     var page by remember { mutableStateOf(0) }
     var search by remember { mutableStateOf("") }
+    var showDialPad by remember { mutableStateOf(false) }
     Column(modifier.fillMaxSize().background(Color.Black)) {
         OutlinedTextField(value = search, onValueChange = { search = it },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
             singleLine = true, placeholder = { Text("Search names and numbers", color = Color.Gray) },
-            leadingIcon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Search, null) },
+            leadingIcon = { androidx.compose.material3.Icon(Icons.Default.Search, null) },
             shape = RoundedCornerShape(28.dp), colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Color(0xFF3988FF), unfocusedBorderColor = Color(0xFF30343C)))
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("Recent", "Contacts", "Favourites").forEachIndexed { i, label ->
-                FilterChip(selected = page == i, onClick = { page = i },
+                FilterChip(selected = page == i, onClick = { page = i; showDialPad = false },
                     label = { Text(label, color = Color.White, maxLines = 1) },
                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF173B6A)))
             }
         }
-        if (page == 0) CallsScreen(Modifier.weight(1f), showSearch = false, externalQuery = search)
-        else ContactsScreen(Modifier.weight(1f), page == 2)
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when {
+                showDialPad -> Column(Modifier.fillMaxSize().padding(16.dp)) {
+                    TextButton(onClick = { showDialPad = false }) { Text("← Recent calls") }
+                    DialPad()
+                }
+                page == 0 -> CallsScreen(Modifier.fillMaxSize(), showSearch = false, externalQuery = search, showDialPadButton = false)
+                else -> ContactsScreen(Modifier.fillMaxSize(), page == 2, externalQuery = search)
+            }
+            if (page == 0 && !showDialPad) FloatingActionButton(
+                onClick = { showDialPad = true },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp),
+                containerColor = Color(0xFF3988FF), contentColor = Color.White
+            ) { Icon(Icons.Default.Dialpad, contentDescription = "Open dial pad") }
+        }
     }
 }
 
