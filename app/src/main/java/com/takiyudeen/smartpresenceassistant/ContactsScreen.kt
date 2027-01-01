@@ -296,7 +296,7 @@ private fun ContactDetails(p: Person, close: () -> Unit, changed: () -> Unit, ed
             ContactAvatar(p, 104)
             Text(p.name, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
             Text(p.numbers.firstOrNull() ?: "No phone number", color = Color(0xFFB6C5D9), fontSize = 14.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = { write {
                     runCatching { c.contentResolver.update(Uri.withAppendedPath(Contacts.CONTENT_URI, p.id.toString()),
                         ContentValues().apply { put(Contacts.STARRED, if (p.starred) 0 else 1) }, null, null) }
@@ -304,13 +304,40 @@ private fun ContactDetails(p: Person, close: () -> Unit, changed: () -> Unit, ed
                 } }) { Text(if (p.starred) "★ Favourite" else "☆ Add favourite", color = Color(0xFF9CCBFF)) }
                 TextButton(onClick = { edit(Intent(Intent.ACTION_EDIT).setDataAndType(
                     Contacts.getLookupUri(p.id, p.key), Contacts.CONTENT_ITEM_TYPE)) }) { Text("Edit", color = Color.White) }
+                Box {
+                    TextButton(onClick = { showMore = true }) { Text("More ⋮", color = Color.White) }
+                    DropdownMenu(expanded = showMore, onDismissRequest = { showMore = false }) {
+                        DropdownMenuItem(text = { Text("Copy number") }, onClick = {
+                            showMore = false
+                            val clipboard = c.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Phone number", p.numbers.firstOrNull().orEmpty()))
+                            message = "Number copied."
+                        })
+                        DropdownMenuItem(text = { Text("Share contact") }, onClick = {
+                            showMore = false
+                            runCatching { c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, listOf(p.name, p.numbers.joinToString()).filter { it.isNotBlank() }.joinToString("\n"))
+                            }, "Share contact")) }.onFailure { message = "Could not share this contact." }
+                        })
+                    }
+                }
             }
-            if (p.numbers.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            if (p.numbers.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Button(onClick = { target = p.numbers.first(); askCall.launch(CALL_PHONE) }, modifier = Modifier.weight(1f)) {
                     Text("Call")
                 }
                 OutlinedButton(onClick = { runCatching { c.startActivity(Intent(Intent.ACTION_SENDTO,
-                    Uri.fromParts("smsto", p.numbers.first(), null))) } }, modifier = Modifier.weight(1f)) { Text("Message") }
+                    Uri.fromParts("smsto", p.numbers.first(), null))) } }, modifier = Modifier.weight(1f)) {
+                    Text("Message")
+                }
+                if (whatsapp && p.numbers.first().startsWith("+")) {
+                    OutlinedButton(onClick = {
+                        val digits = p.numbers.first().filter { it.isDigit() }
+                        runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$digits"))
+                            .setPackage("com.whatsapp")) }.onFailure { message = "WhatsApp could not open this chat." }
+                    }, modifier = Modifier.weight(1f)) { Text("WhatsApp") }
+                }
             }
         }
         if (p.numbers.isNotEmpty()) {
@@ -362,9 +389,18 @@ private fun ContactDetails(p: Person, close: () -> Unit, changed: () -> Unit, ed
             if (history.isEmpty()) Text("No recent call history is available for this contact.", color = Color(0xFF9BAAC0), fontSize = 13.sp)
             else history.forEach { r ->
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(r.date)),
+                    val callType = when (r.type) {
+                        android.provider.CallLog.Calls.INCOMING_TYPE -> "Incoming"
+                        android.provider.CallLog.Calls.OUTGOING_TYPE -> "Outgoing"
+                        android.provider.CallLog.Calls.MISSED_TYPE -> "Missed"
+                        android.provider.CallLog.Calls.REJECTED_TYPE -> "Rejected"
+                        android.provider.CallLog.Calls.BLOCKED_TYPE -> "Blocked"
+                        else -> "Call"
+                    }
+                    Text("$callType · " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(r.date)),
                         color = Color.White, fontSize = 13.sp)
-                    Text("${r.type} · ${r.seconds}s", color = Color(0xFF9BAAC0), fontSize = 12.sp)
+                    Text(if (r.seconds > 0) "Duration · " + android.text.format.DateUtils.formatElapsedTime(r.seconds) else "No connected duration",
+                        color = Color(0xFF9BAAC0), fontSize = 12.sp)
                 }
             }
         }
