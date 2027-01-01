@@ -432,7 +432,7 @@ private fun SettingsScreen(mod: Modifier, onSignOut: () -> Unit, onBack: () -> U
         item { CallAssistantSettingsSection() }
         item { CardBox { Text("Account security", color = Mint, fontWeight = FontWeight.Bold); Text("Password recovery is available from the sign-in screen. Use the same email address registered to your account.", color = Muted) } }
         item { CardBox { Column(Modifier.fillMaxWidth().clickable(onClick = onOpenPremium), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text("Premium membership", color = Mint, fontWeight = FontWeight.Bold); Text("$1.50/month or $18/year · 3-day trial for eligible new accounts", color = Color.White); Text("View plans", color = Mint, fontWeight = FontWeight.SemiBold) } } }
-        item { CardBox { Text("About Smart Presence Assistant", color = Mint, fontWeight = FontWeight.Bold); Text("A calmer way to communicate your availability.", color = Color.White); Text("Created by Nexus Technologies.", color = Muted); Text("Version 1.1.0", color = Muted) } }
+        item { CardBox { Text("About Smart Presence Assistant", color = Mint, fontWeight = FontWeight.Bold); Text("A calmer way to communicate your availability.", color = Color.White); Text("Created by Nexus Technologies.", color = Muted); Text("Version 1.1.1", color = Muted) } }
         item { OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) { Text("Sign out") } }
     }
 }
@@ -502,7 +502,28 @@ private fun CallAssistantSettingsSection() {
     var action by remember { mutableStateOf(CallAssistantStore.screeningAction(context)) }
     var followUpMessage by remember { mutableStateOf(CallAssistantStore.followUpMessage(context)) }
     var automaticSmsPreference by remember { mutableStateOf(CallAssistantStore.wantsAutomaticSms(context)) }
+    var smsPermissionGranted by remember {
+        mutableStateOf(
+            context.checkSelfPermission(android.Manifest.permission.SEND_SMS) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+        )
+    }
     var status by remember { mutableStateOf("") }
+
+    val smsPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        smsPermissionGranted = granted
+        if (granted) {
+            automaticSmsPreference = true
+            CallAssistantStore.setWantsAutomaticSms(context, true)
+            status = "SMS permission granted. Automatic replies are enabled."
+        } else {
+            automaticSmsPreference = false
+            CallAssistantStore.setWantsAutomaticSms(context, false)
+            status = "SMS permission was not granted. Automatic replies remain off."
+        }
+    }
 
     val roleLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -524,7 +545,7 @@ private fun CallAssistantSettingsSection() {
         if (Build.VERSION.SDK_INT < 29 || roleManager == null ||
             !roleManager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)
         ) {
-            status = "Call screening requires a supported Android version and device."
+            status = "Call screening requires Android 10 or later and device support."
             return
         }
         roleLauncher.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
@@ -589,6 +610,21 @@ private fun CallAssistantSettingsSection() {
                 },
                 label = { Text("Reject call") }
             )
+            FilterChip(
+                selected = action == "ANSWER",
+                onClick = {
+                    action = "ANSWER"
+                    CallAssistantStore.setScreeningAction(context, action)
+                },
+                label = { Text("Allow call") }
+            )
+        }
+        if (action == "ANSWER") {
+            Text(
+                "Allow call means let it ring normally. Android's call-screening service cannot automatically answer calls.",
+                color = Muted,
+                fontSize = 12.sp
+            )
         }
 
         Text("Follow-up message template", color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -597,7 +633,7 @@ private fun CallAssistantSettingsSection() {
             onValueChange = { followUpMessage = it },
             modifier = Modifier.fillMaxWidth(),
             minLines = 2,
-            label = { Text("Message to use later") }
+            label = { Text("Message to use after a rejected call") }
         )
         Button(
             onClick = {
@@ -609,33 +645,56 @@ private fun CallAssistantSettingsSection() {
             Text("Save message template")
         }
 
+        Text(
+            if (smsPermissionGranted) "SMS permission: granted"
+            else "SMS permission: not granted",
+            color = if (smsPermissionGranted) Mint else Color.White,
+            fontWeight = FontWeight.SemiBold
+        )
+        if (!smsPermissionGranted) {
+            OutlinedButton(
+                onClick = { smsPermissionLauncher.launch(android.Manifest.permission.SEND_SMS) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Allow SMS permission")
+            }
+        }
+
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Prefer automatic follow-up SMS", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text("Automatic follow-up SMS", color = Color.White, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Saves your preference only. Automatic SMS is not active in this version.",
+                    "Sends your saved message only when this app rejects an incoming call. It does not send after a silenced or allowed call.",
                     color = Muted,
                     fontSize = 12.sp
                 )
             }
             Switch(
-                checked = automaticSmsPreference,
-                onCheckedChange = {
-                    automaticSmsPreference = it
-                    CallAssistantStore.setWantsAutomaticSms(context, it)
+                checked = automaticSmsPreference && smsPermissionGranted,
+                onCheckedChange = { checked ->
+                    if (checked && !smsPermissionGranted) {
+                        smsPermissionLauncher.launch(android.Manifest.permission.SEND_SMS)
+                    } else {
+                        automaticSmsPreference = checked
+                        CallAssistantStore.setWantsAutomaticSms(context, checked)
+                    }
                 }
             )
         }
 
         Text(
-            "Call-screening events can record the caller information Android provides and the action requested. They do not confirm that the call ended, was answered, or was missed. Follow-up SMS sending is not implemented; this screen does not send messages.",
+            "Automatic SMS is rate-limited to one reply per caller per hour. Android accepting the send request does not confirm network delivery or that the recipient read it. SMS charges may apply.",
+            color = Muted,
+            fontSize = 12.sp
+        )
+        Text(
+            "Call-screening events cannot confirm whether a call was answered or missed. Allow call is pass-through only; it does not auto-answer.",
             color = Muted,
             fontSize = 12.sp
         )
         if (status.isNotBlank()) Text(status, color = Mint, fontSize = 12.sp)
     }
 }
-
 @Composable
 private fun CardBox(content: @Composable ColumnScope.()->Unit) {
     Surface(color=Panel, shape=RoundedCornerShape(18.dp), modifier=Modifier.fillMaxWidth()) {
