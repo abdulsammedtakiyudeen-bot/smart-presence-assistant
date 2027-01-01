@@ -1,6 +1,7 @@
 package com.takiyudeen.smartpresenceassistant
 
 import android.Manifest.permission.*
+import android.app.role.RoleManager
 import android.content.*
 import android.net.Uri
 import android.os.*
