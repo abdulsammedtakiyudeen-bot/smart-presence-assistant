@@ -37,16 +37,19 @@ object PresenceLocalStore {
                 .put("days", d).put("sh", s.startHour).put("sm", s.startMinute)
                 .put("eh", s.endHour).put("em", s.endMinute).put("enabled", s.enabled))
         }
-        context.getSharedPreferences(PREF, 0).edit().putString(SCHEDULES, a.toString()).apply()
+        AccountScopedPreferences.get(context, PREF).edit().putString(SCHEDULES, a.toString()).apply()
     }
     fun history(context: Context): List<ActivityEntry> {
-        val a = JSONArray(context.getSharedPreferences(PREF, 0).getString(HISTORY, "[]") ?: "[]")
+        val a = JSONArray(AccountScopedPreferences.get(context, PREF).getString(HISTORY, "[]") ?: "[]")
         return (0 until a.length()).map { i ->
             val o = a.getJSONObject(i); ActivityEntry(o.getString("time"), o.getString("title"), o.getString("detail"))
         }
     }
-    fun clearHistory(context: Context) {\n        AccountScopedPreferences.get(context, PREF).edit().remove(HISTORY).apply()\n    }\n    fun addHistory(context: Context, title: String, detail: String) {
-        val p = context.getSharedPreferences(PREF, 0)
+    fun clearHistory(context: Context) {
+        AccountScopedPreferences.get(context, PREF).edit().remove(HISTORY).apply()
+    }
+    fun addHistory(context: Context, title: String, detail: String) {
+        val p = AccountScopedPreferences.get(context, PREF)
         val a = JSONArray(p.getString(HISTORY, "[]") ?: "[]")
         val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date())
         val next = JSONArray().put(JSONObject().put("time", stamp).put("title", title).put("detail", detail))
