@@ -186,41 +186,99 @@ private fun ContactDetails(p: Person, close: () -> Unit, changed: () -> Unit, ed
     val history = remember(p) { if (c.checkSelfPermission(READ_CALL_LOG) == 0)
         loadCalls(c).filter { r -> p.numbers.any { tail(it) == tail(r.number) } }.take(10) else emptyList() }
     val whatsapp = remember { runCatching { c.packageManager.getPackageInfo("com.whatsapp", 0) }.isSuccess }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(6.dp)) {
-        TextButton(close) { Text("← Back") }
-        ContactAvatar(p, 96)
-        Text(p.name, fontSize = 26.sp)
-        Row {
-            TextButton({ write {
-                runCatching { c.contentResolver.update(Uri.withAppendedPath(Contacts.CONTENT_URI, p.id.toString()),
-                    ContentValues().apply { put(Contacts.STARRED, if (p.starred) 0 else 1) }, null, null) }
-                changed() } }) { Text(if (p.starred) "★ Remove favourite" else "☆ Add favourite") }
-            TextButton({ edit(Intent(Intent.ACTION_EDIT).setDataAndType(Contacts.getLookupUri(p.id, p.key), Contacts.CONTENT_ITEM_TYPE)) }) { Text("Edit") }
-            TextButton({ confirm = "Delete this contact? It may also be removed from its synced account." to { write {
-                val n = runCatching { c.contentResolver.delete(Contacts.getLookupUri(p.id, p.key), null, null) }.getOrDefault(0)
-                if (n > 0) { close(); changed() } else { message = "Android did not delete the contact." }
-                Unit } } }) { Text("Delete") }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).background(Color(0xFF070B14)).padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        TextButton(onClick = close, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)) {
+            Text("‹  Back to contacts", color = Color(0xFF7EB8FF))
         }
-        rows.forEach { (label, value) ->
-            Text("$label: $value")
-            if (p.numbers.contains(value)) Row(Modifier.horizontalScroll(rememberScrollState())) {
-                val blocked = remember(value, blockVersion) { runCatching { BlockedNumberContract.isBlocked(c, value) }.getOrDefault(false) }
-                TextButton({ target = value; askCall.launch(CALL_PHONE) }) { Text("Call") }
-                TextButton({ runCatching { c.startActivity(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", value, null))) } }) { Text("Message") }
-                if (whatsapp && value.startsWith("+")) TextButton({ runCatching { c.startActivity(Intent(Intent.ACTION_VIEW,
-                    Uri.parse("https://wa.me/" + value.filter { it.isDigit() })).setPackage("com.whatsapp")) } }) { Text("WhatsApp") }
-                TextButton({ confirm = (if (blocked) "Unblock $value?" else "Block $value on this phone? Android will stop its calls and texts.") to {
-                    runCatching {
-                        if (blocked) BlockedNumberContract.unblock(c, value) else c.contentResolver.insert(BlockedNumberContract.BlockedNumbers.CONTENT_URI,
-                            ContentValues().apply { put(BlockedNumberContract.BlockedNumbers.COLUMN_ORIGINAL_NUMBER, value) })
-                    }.onFailure { message = "Make this your default phone app to block numbers." }
-                    blockVersion++
-                } }) { Text(if (blocked) "Unblock" else "Block") }
+        Column(Modifier.fillMaxWidth().background(
+            Brush.verticalGradient(listOf(Color(0xFF14294A), Color(0xFF101827))),
+            RoundedCornerShape(26.dp)).padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ContactAvatar(p, 104)
+            Text(p.name, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Text(p.numbers.firstOrNull() ?: "No phone number", color = Color(0xFFB6C5D9), fontSize = 14.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { write {
+                    runCatching { c.contentResolver.update(Uri.withAppendedPath(Contacts.CONTENT_URI, p.id.toString()),
+                        ContentValues().apply { put(Contacts.STARRED, if (p.starred) 0 else 1) }, null, null) }
+                    changed()
+                } }) { Text(if (p.starred) "★ Favourite" else "☆ Add favourite", color = Color(0xFF9CCBFF)) }
+                TextButton(onClick = { edit(Intent(Intent.ACTION_EDIT).setDataAndType(
+                    Contacts.getLookupUri(p.id, p.key), Contacts.CONTENT_ITEM_TYPE)) }) { Text("Edit", color = Color.White) }
+            }
+            if (p.numbers.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Button(onClick = { target = p.numbers.first(); askCall.launch(CALL_PHONE) }, modifier = Modifier.weight(1f)) {
+                    Text("Call")
+                }
+                OutlinedButton(onClick = { runCatching { c.startActivity(Intent(Intent.ACTION_SENDTO,
+                    Uri.fromParts("smsto", p.numbers.first(), null))) } }, modifier = Modifier.weight(1f)) { Text("Message") }
             }
         }
-        if (p.numbers.isEmpty()) Text("No phone number saved.")
-        if (message.isNotBlank()) Text(message)
-        history.forEach { r -> Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(r.date)) + " · " + r.seconds + "s", color = Color.Gray, fontSize = 12.sp) }
+        if (p.numbers.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().background(Color(0xFF111A29), RoundedCornerShape(18.dp)).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("PHONE NUMBERS", color = Color(0xFF7EB8FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                p.numbers.distinct().forEach { value ->
+                    val blocked = remember(value, blockVersion) {
+                        runCatching { BlockedNumberContract.isBlocked(c, value) }.getOrDefault(false)
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(value, color = Color.White, fontSize = 16.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(onClick = { target = value; askCall.launch(CALL_PHONE) }) { Text("Call") }
+                            TextButton(onClick = { runCatching { c.startActivity(Intent(Intent.ACTION_SENDTO,
+                                Uri.fromParts("smsto", value, null))) } }) { Text("SMS") }
+                            if (whatsapp && value.startsWith("+")) TextButton(onClick = {
+                                runCatching { c.startActivity(Intent(Intent.ACTION_VIEW,
+                                    Uri.parse("https://wa.me/" + value.filter { it.isDigit() })).setPackage("com.whatsapp")) }
+                            }) { Text("WhatsApp") }
+                            TextButton(onClick = {
+                                confirm = (if (blocked) "Unblock $value?" else "Block $value on this phone? Android will stop its calls and texts.") to {
+                                    runCatching {
+                                        if (blocked) BlockedNumberContract.unblock(c, value) else
+                                            c.contentResolver.insert(BlockedNumberContract.BlockedNumbers.CONTENT_URI,
+                                                ContentValues().apply { put(BlockedNumberContract.BlockedNumbers.COLUMN_ORIGINAL_NUMBER, value) })
+                                    }.onFailure { message = "Make this your default phone app to block numbers." }
+                                    blockVersion++
+                                }
+                            }) { Text(if (blocked) "Unblock" else "Block", color = if (blocked) Color(0xFF7EB8FF) else Color(0xFFFF9B9B)) }
+                        }
+                    }
+                }
+            }
+        }
+        if (rows.any { it.first !in listOf("Mobile", "Home", "Work", "Other") }) {
+            Column(Modifier.fillMaxWidth().background(Color(0xFF111A29), RoundedCornerShape(18.dp)).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("CONTACT INFORMATION", color = Color(0xFF7EB8FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                rows.filter { it.first !in listOf("Mobile", "Home", "Work", "Other") }.forEach { (label, value) ->
+                    Text(label, color = Color(0xFF8EA0B8), fontSize = 11.sp)
+                    Text(value, color = Color.White, fontSize = 14.sp)
+                }
+            }
+        }
+        Column(Modifier.fillMaxWidth().background(Color(0xFF111A29), RoundedCornerShape(18.dp)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("RECENT CALLS", color = Color(0xFF7EB8FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            if (history.isEmpty()) Text("No recent call history is available for this contact.", color = Color(0xFF9BAAC0), fontSize = 13.sp)
+            else history.forEach { r ->
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(r.date)),
+                        color = Color.White, fontSize = 13.sp)
+                    Text("${r.type} · ${r.seconds}s", color = Color(0xFF9BAAC0), fontSize = 12.sp)
+                }
+            }
+        }
+        OutlinedButton(onClick = {
+            confirm = "Delete this contact? It may also be removed from its synced account." to { write {
+                val n = runCatching { c.contentResolver.delete(Contacts.getLookupUri(p.id, p.key), null, null) }.getOrDefault(0)
+                if (n > 0) { close(); changed() } else { message = "Android did not delete the contact." }
+                Unit
+            } }
+        }, modifier = Modifier.fillMaxWidth()) { Text("Delete contact", color = Color(0xFFFF9B9B)) }
+        if (message.isNotBlank()) Text(message, color = Color(0xFF9CCBFF), fontSize = 12.sp)
     }
     confirm?.let { (text, action) ->
         AlertDialog({ confirm = null }, title = { Text(text, fontSize = 16.sp) },
