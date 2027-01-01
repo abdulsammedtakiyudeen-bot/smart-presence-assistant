@@ -83,11 +83,11 @@ fun DialPad(start: String = "", onKey: ((Char) -> Unit)? = null) {
 }
 
 @Composable
-fun CallsScreen(modifier: Modifier) {
+fun CallsScreen(modifier: Modifier, showSearch: Boolean = true, externalQuery: String = "") {
     val c = LocalContext.current
     var allowed by remember { mutableStateOf(false) }
     var rows by remember { mutableStateOf(emptyList<CallRow>()) }
-    var query by remember { mutableStateOf("") }
+    var query by remember(externalQuery) { mutableStateOf(externalQuery) }
     var filter by remember { mutableStateOf(0) }
     var open by remember { mutableStateOf<Long?>(null) }
     var doomed by remember { mutableStateOf<CallRow?>(null) }
@@ -109,7 +109,7 @@ fun CallsScreen(modifier: Modifier) {
             }
             TextButton({ pad = !pad }) { Text(if (pad) "Show recent calls" else "Open dial pad") }
             if (pad) DialPad() else {
-                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search names and numbers") })
+                if (showSearch) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search names and numbers") })
                 Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
                     listOf("All" to 0, "Missed" to Calls.MISSED_TYPE, "Incoming" to Calls.INCOMING_TYPE,
                         "Outgoing" to Calls.OUTGOING_TYPE, "Rejected" to Calls.REJECTED_TYPE).forEach { (label, type) ->
