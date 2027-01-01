@@ -69,6 +69,7 @@ fun CallsHub(modifier: Modifier) {
     var search by remember { mutableStateOf("") }
     var showDialPad by remember { mutableStateOf(false) }
     BackHandler(enabled = showDialPad) { showDialPad = false }
+    BackHandler(enabled = page != 0 && !showDialPad) { page = 0 }
     Column(modifier.fillMaxSize().background(Color.Black)) {
         Row(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 8.dp),
@@ -136,7 +137,7 @@ fun CallsHub(modifier: Modifier) {
                         shadowElevation = 8.dp
                     ) {
                         Row(
-                            Modifier.padding(horizontal = 7.dp, vertical = 5.dp),
+                            Modifier.padding(horizontal = 7.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
@@ -163,7 +164,7 @@ fun CallsHub(modifier: Modifier) {
 @Composable
 private fun CallsShortcut(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
     Column(
-        Modifier.width(68.dp).clip(RoundedCornerShape(17.dp)).clickable(onClick = onClick).padding(vertical = 6.dp),
+        Modifier.width(68.dp).clip(RoundedCornerShape(15.dp)).background(if (selected) Color(0xFF30343D) else Color.Transparent).clickable(onClick = onClick).padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
