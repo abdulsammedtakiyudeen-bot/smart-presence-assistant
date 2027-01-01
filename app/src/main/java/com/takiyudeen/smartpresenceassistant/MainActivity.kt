@@ -593,30 +593,32 @@ private fun CallAssistantSettingsSection() {
         }
 
         Text("When a call arrives", color = Color.White, fontWeight = FontWeight.SemiBold)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = action == "SILENCE",
-                onClick = {
-                    action = "SILENCE"
-                    CallAssistantStore.setScreeningAction(context, action)
-                },
-                label = { Text("Silence ringtone") }
-            )
-            FilterChip(
-                selected = action == "REJECT",
-                onClick = {
-                    action = "REJECT"
-                    CallAssistantStore.setScreeningAction(context, action)
-                },
-                label = { Text("Reject call") }
-            )
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = action == "SILENCE",
+                    onClick = {
+                        action = "SILENCE"
+                        CallAssistantStore.setScreeningAction(context, action)
+                    },
+                    label = { Text("Silence ringtone") }
+                )
+                FilterChip(
+                    selected = action == "REJECT",
+                    onClick = {
+                        action = "REJECT"
+                        CallAssistantStore.setScreeningAction(context, action)
+                    },
+                    label = { Text("Reject call") }
+                )
+            }
             FilterChip(
                 selected = action == "ANSWER",
                 onClick = {
                     action = "ANSWER"
                     CallAssistantStore.setScreeningAction(context, action)
                 },
-                label = { Text("Allow call") }
+                label = { Text("Allow call to ring") }
             )
         }
         if (action == "ANSWER") {
