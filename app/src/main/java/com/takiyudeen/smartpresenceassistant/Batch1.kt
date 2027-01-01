@@ -81,9 +81,9 @@ fun RoleRow(label: String, roleName: String) {
     LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1500); tick++ } }
     val held = remember(tick) { roles.isRoleHeld(roleName) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { tick++ }
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Text(label + "\n" + if (held) "Enabled" else "Not enabled")
-        if (!held) Button({ ask.launch(roles.createRequestRoleIntent(roleName)) }) { Text("Enable") }
+    if (!held) Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Text(label + "\nNot enabled")
+        Button({ ask.launch(roles.createRequestRoleIntent(roleName)) }) { Text("Enable") }
     }
 }
 
