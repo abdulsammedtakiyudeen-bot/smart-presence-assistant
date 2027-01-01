@@ -10,7 +10,9 @@ object CallAssistantStore {
     private const val KEY_AUTO_SMS_PREFERENCE = "auto_sms_preference"
     private const val KEY_ACTIVE_MODE = "active_presence_mode"
 
-    private fun prefs(context: Context) = AccountScopedPreferences.get(context, PREFS)\n\n    fun isScreeningEnabled(context: Context): Boolean =
+    private fun prefs(context: Context) = AccountScopedPreferences.get(context, PREFS)
+
+    fun isScreeningEnabled(context: Context): Boolean =
         prefs(context)
             .getBoolean(KEY_SCREENING_ENABLED, false)
 
