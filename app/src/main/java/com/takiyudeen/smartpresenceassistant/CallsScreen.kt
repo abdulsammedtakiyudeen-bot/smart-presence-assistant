@@ -195,8 +195,8 @@ private fun CallAvatar(row: CallRow, size: Dp = 50.dp) {
             modifier = Modifier.size(size).clip(CircleShape), contentScale = ContentScale.Crop)
     } else {
         val title = row.name?.takeIf { it.isNotBlank() } ?: row.number.ifBlank { "?" }
-        Box(Modifier.size(size).background(Color(0xFFE7EEF9), CircleShape), Alignment.Center) {
-            Text(title.take(1).uppercase(), color = Color(0xFF2457A6), fontSize = 20.sp)
+        Box(Modifier.size(size).background(Color(0xFF123A43), CircleShape), Alignment.Center) {
+            Text(title.take(1).uppercase(), color = Color(0xFFB9E6E8), fontSize = 20.sp)
         }
     }
 }
@@ -243,14 +243,14 @@ fun CallsScreen(modifier: Modifier, showSearch: Boolean = true, externalQuery: S
         }
         typeMatch && (row.number.contains(query, true) || row.name?.contains(query, true) == true)
     }
-    Surface(modifier.fillMaxSize(), color = Color(0xFFF7F8FA), contentColor = Color(0xFF151922)) {
+    Surface(modifier.fillMaxSize(), color = Color.Black, contentColor = Color.White) {
         Column(Modifier.fillMaxSize()) {
             if (Build.VERSION.SDK_INT >= 29) RoleRow("Default phone app", RoleManager.ROLE_DIALER)
             if (!allowed) {
-                Surface(color = Color(0xFFEAF1FC), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Surface(color = Color(0xFF17191E), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                     Column(Modifier.padding(14.dp)) {
-                        Text("Show your call history", color = Color(0xFF183B70), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                        Text("Allow call-history access to display your recent calls on this device.", color = Color(0xFF526176), fontSize = 12.sp)
+                        Text("Show your call history", color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                        Text("Allow call-history access to display your recent calls on this device.", color = Color(0xFF9BA3B1), fontSize = 12.sp)
                         Button(onClick = { ask.launch(arrayOf(READ_CALL_LOG, READ_CONTACTS, CALL_PHONE)) }, modifier = Modifier.padding(top = 8.dp)) { Text("Allow access") }
                     }
                 }
@@ -262,39 +262,56 @@ fun CallsScreen(modifier: Modifier, showSearch: Boolean = true, externalQuery: S
                         focusedBorderColor = Color(0xFF2878D0), unfocusedBorderColor = Color(0xFFD8DEE8),
                         focusedContainerColor = Color.White, unfocusedContainerColor = Color.White))
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Recent calls", modifier = Modifier.weight(1f), fontSize = 21.sp,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Color(0xFF151922))
-                if (accounts.size > 1) {
-                    TextButton(onClick = { chooseSim = true }) {
-                        Icon(Icons.Default.SimCard, null, tint = Color(0xFF2878D0), modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text(selectedAccount?.let { telecom.getPhoneAccount(it)?.label?.toString() } ?: "SIM", color = Color(0xFF2878D0))
-                    }
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (accounts.isNotEmpty()) {
+                    FilterChip(
+                        selected = false,
+                        onClick = { if (accounts.size > 1) chooseSim = true },
+                        label = { Text(selectedAccount?.let { telecom.getPhoneAccount(it)?.label?.toString() } ?: "SIM 1") },
+                        leadingIcon = { Icon(Icons.Default.SimCard, null, modifier = Modifier.size(16.dp)) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = Color(0xFF102A4E), labelColor = Color(0xFF9CC8FF),
+                            iconColor = Color(0xFF9CC8FF)
+                        )
+                    )
                 }
-            }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 5.dp),
-                horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 filters.forEach { item ->
-                    FilterChip(selected = filter == item, onClick = { filter = item },
-                        label = { Text(item) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFFDCEBFF),
-                            selectedLabelColor = Color(0xFF1556A0), containerColor = Color.White))
+                    FilterChip(
+                        selected = filter == item,
+                        onClick = { filter = item },
+                        label = { Text(item, maxLines = 1) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(0xFF163B70),
+                            selectedLabelColor = Color(0xFFB9D8FF),
+                            containerColor = Color.Black,
+                            labelColor = Color(0xFFE0E3E8)
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = filter == item,
+                            borderColor = Color(0xFF343943),
+                            selectedBorderColor = Color(0xFF286BC0)
+                        )
+                    )
                 }
             }
             if (problem.isNotBlank()) Text(problem, Modifier.padding(horizontal = 16.dp), color = Color(0xFFB3261E), fontSize = 12.sp)
             if (pad) {
                 Column(Modifier.fillMaxSize().padding(16.dp)) {
-                    TextButton(onClick = { pad = false }) { Text("Back to calls") }
+                    TextButton(onClick = { pad = false }) { Text("Back to calls", color = Color(0xFF7EB8FF)) }
                     DialPad()
                 }
             } else if (allowed && shown.isEmpty()) {
                 Box(Modifier.fillMaxSize(), Alignment.Center) {
                     Text(if (query.isNotBlank()) "No matching calls." else "Your recent calls will appear here.",
-                        color = Color(0xFF778397))
+                        color = Color(0xFF9299A5))
                 }
             } else {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 92.dp)) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 118.dp)) {
                     items(shown, key = { it.id }) { row ->
                         val title = row.name?.takeIf { it.isNotBlank() } ?: row.number.ifBlank { "Private number" }
                         val (direction, tint) = when (row.type) {
@@ -308,17 +325,17 @@ fun CallsScreen(modifier: Modifier, showSearch: Boolean = true, externalQuery: S
                                 .padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                                 CallAvatar(row)
                                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                                    Text(title, color = Color(0xFF171B24), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = 15.sp)
+                                    Text(title, color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = 16.sp)
                                     Text("$direction · " + java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(row.date)) +
                                         if (row.seconds > 0) " · " + android.text.format.DateUtils.formatElapsedTime(row.seconds) else "",
                                         color = tint, fontSize = 12.sp, maxLines = 1)
                                 }
                                 IconButton(onClick = { problem = placeCall(c, row.number, selectedAccount) }) {
-                                    Icon(Icons.Default.Call, contentDescription = "Call back", tint = Color(0xFF2878D0))
+                                    Icon(Icons.Default.Call, contentDescription = "Call back", tint = Color(0xFF9BA3B1))
                                 }
                             }
                             if (open == row.id) {
-                                Row(Modifier.fillMaxWidth().background(Color(0xFFEEF3FA)).padding(start = 72.dp, end = 12.dp, bottom = 8.dp),
+                                Row(Modifier.fillMaxWidth().background(Color(0xFF15191F)).padding(start = 72.dp, end = 12.dp, bottom = 8.dp),
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     TextButton(onClick = { problem = placeCall(c, row.number, selectedAccount) }) { Text("Call") }
                                     TextButton(onClick = { runCatching { c.startActivity(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", row.number, null))) } }) {
@@ -340,7 +357,7 @@ fun CallsScreen(modifier: Modifier, showSearch: Boolean = true, externalQuery: S
                                     }
                                 }
                             }
-                            HorizontalDivider(color = Color(0xFFE9EDF3))
+                            HorizontalDivider(color = Color(0xFF20242B))
                         }
                     }
                 }
