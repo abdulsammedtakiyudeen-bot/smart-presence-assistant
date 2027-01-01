@@ -26,7 +26,7 @@ object CallAssistantStore {
             .getString(KEY_SCREENING_ACTION, "SILENCE") ?: "SILENCE"
 
     fun setScreeningAction(context: Context, action: String) {
-        val safeAction = if (action == "REJECT") "REJECT" else "SILENCE"
+        val safeAction = action.takeIf { it in setOf("SILENCE", "REJECT", "ANSWER") } ?: "SILENCE"
         prefs(context)
             .edit().putString(KEY_SCREENING_ACTION, safeAction).apply()
     }
