@@ -31,8 +31,8 @@ fun ActivationCard(mode: String) {
             add(Need("Contacts", "so saved callers are handled too", has("android.permission.READ_CONTACTS"), listOf("android.permission.READ_CONTACTS")))
             add(Need("Call screening role", "so Android lets this app silence or reject calls",
                 Build.VERSION.SDK_INT >= 29 && roles?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true))
-            val sms = listOf("android.permission.SEND_SMS", "android.permission.RECEIVE_SMS")
-            add(Need("SMS", "to send your replies (uses SMS credit)", sms.all { has(it) }, sms))
+            val sms = listOf("android.permission.SEND_SMS")
+            add(Need("SMS sending", "to send your opted-in automatic replies", sms.all { has(it) }, sms))
             if (Build.VERSION.SDK_INT >= 33) add(Need("Notifications", "to tell you what was handled",
                 has("android.permission.POST_NOTIFICATIONS"), listOf("android.permission.POST_NOTIFICATIONS")))
         }
