@@ -608,7 +608,7 @@ private fun SettingsScreen(
                     Text("Blocked numbers", color = Mint, fontWeight = FontWeight.Bold)
                     Text("Manage numbers blocked by Android's supported phone app. Availability depends on your device and default phone app.", color = Muted, fontSize = 12.sp)
                     if (Build.VERSION.SDK_INT >= 24) OutlinedButton(onClick = {
-                        runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_BLOCKED_NUMBERS)) }
+                        runCatching { context.startActivity(context.getSystemService(android.telecom.TelecomManager::class.java).createManageBlockedNumbersIntent()) }
                     }, modifier = Modifier.fillMaxWidth()) { Text("Open blocked numbers") }
                     else Text("Blocked-number management is not available on this Android version.", color = Muted)
                 } }
