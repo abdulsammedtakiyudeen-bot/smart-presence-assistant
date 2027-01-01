@@ -468,35 +468,81 @@ private fun ActivityScreen(mod: Modifier) {
 @Composable
 private fun SettingsScreen(mod: Modifier, onSignOut: () -> Unit, onBack: () -> Unit, onOpenPremium: () -> Unit) {
     val context = LocalContext.current
-    LazyColumn(mod.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
-        item { Row(verticalAlignment = Alignment.CenterVertically) { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back to profile", tint = Mint) }; Column { Text("Settings", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold); Text("Control how Smart Presence works on your device.", color = Muted) } } }
-        item { CardBox {
-            Text("Notifications", color = Mint, fontWeight = FontWeight.Bold)
-            Text("Allow notifications for call-screening updates, focus completion and availability reminders.", color = Muted)
-            Button(onClick = { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }, modifier = Modifier.fillMaxWidth()) { Text("Open notification settings") }
-            HorizontalDivider(color = Muted.copy(alpha = 0.35f))
-            Text("Exact alarms", color = Color.White, fontWeight = FontWeight.SemiBold)
-            Text("Allow exact alarms if your Android version requires it for scheduled availability.", color = Muted)
-            Button(onClick = { if (Build.VERSION.SDK_INT >= 31) context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName))) }, modifier = Modifier.fillMaxWidth()) { Text("Open alarm settings") }
-        } }
-        item { CallAssistantSettingsSection() }
+    LazyColumn(mod.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp)) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Mint) }
+                Column {
+                    Text("Settings", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                    Text("Smart Presence caller", color = Muted, fontSize = 12.sp)
+                }
+            }
+        }
+        item {
+            CardBox {
+                Text("General", color = Mint, fontWeight = FontWeight.Bold)
+                Text("Notifications and scheduled reminders", color = Muted, fontSize = 12.sp)
+                OutlinedButton(onClick = {
+                    context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                }, modifier = Modifier.fillMaxWidth()) { Text("Notification settings") }
+                OutlinedButton(onClick = {
+                    if (Build.VERSION.SDK_INT >= 31) context.startActivity(
+                        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName)))
+                    else context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
+                }, modifier = Modifier.fillMaxWidth()) { Text("Scheduled alarm access") }
+            }
+        }
+        item {
+            CardBox {
+                Text("Calling", color = Mint, fontWeight = FontWeight.Bold)
+                Text("Set Smart Presence caller as your phone app to use its call history and in-call experience.", color = Muted, fontSize = 12.sp)
+                if (Build.VERSION.SDK_INT >= 29) RoleRow("Default phone app", RoleManager.ROLE_DIALER)
+                if (Build.VERSION.SDK_INT >= 29) RoleRow("Call screening", RoleManager.ROLE_CALL_SCREENING)
+                Text("Android only enables call functions after you grant the relevant system role and permissions.", color = Muted, fontSize = 11.sp)
+            }
+        }
+        item {
+            CardBox {
+                Text("Privacy and permissions", color = Mint, fontWeight = FontWeight.Bold)
+                Text("Manage Smart Presence caller's device permissions from Android settings. Your contacts and call history are used for on-device calling features.", color = Muted, fontSize = 12.sp)
+                OutlinedButton(onClick = {
+                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
+                }, modifier = Modifier.fillMaxWidth()) { Text("Open app permissions") }
+            }
+        }
         item {
             val sounds = remember { AccountScopedPreferences.get(context, "focus_sound") }
             var ticking by remember { mutableStateOf(sounds.getBoolean("tick", false)) }
             var finish by remember { mutableStateOf(DailyProductivityManager.focusSoundEnabled(context)) }
-            CardBox { Text("Focus sounds", color = Mint, fontWeight = FontWeight.Bold)
-                Row(verticalAlignment = Alignment.CenterVertically) { Text("Ticking (last 10s)  ", color = Color.White)
-                    Switch(ticking, { ticking = it; sounds.edit().putBoolean("tick", it).apply() }) }
-                Row(verticalAlignment = Alignment.CenterVertically) { Text("Finish sound  ", color = Color.White)
-                    Switch(finish, { finish = it; DailyProductivityManager.setFocusSoundEnabled(context, it) }) }
+            CardBox {
+                Text("Focus sounds", color = Mint, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Ticking in the final 10 seconds", color = Color.White, modifier = Modifier.weight(1f))
+                    Switch(ticking, { ticking = it; sounds.edit().putBoolean("tick", it).apply() })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Focus completion sound", color = Color.White, modifier = Modifier.weight(1f))
+                    Switch(finish, { finish = it; DailyProductivityManager.setFocusSoundEnabled(context, it) })
+                }
             }
         }
-        item { CardBox { Text("Help", color = Mint, fontWeight = FontWeight.Bold)
-            Text("Calls not handled? Choose a mode other than Available, turn on call screening and allow contacts. Replies use your SMS credit. Your voice recording stays on this phone.", color = Muted) } }
-        item { CardBox { Text("Account security", color = Mint, fontWeight = FontWeight.Bold); Text("Password recovery is available from the sign-in screen. Use the same email address registered to your account.", color = Muted) } }
-        item { CardBox { Column(Modifier.fillMaxWidth().clickable(onClick = onOpenPremium), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text("Premium membership", color = Mint, fontWeight = FontWeight.Bold); Text("$1.50/month or $18/year · 3-day trial for eligible new accounts", color = Color.White); Text("View plans", color = Mint, fontWeight = FontWeight.SemiBold) } } }
-        item { CardBox { Text("About Smart Presence Assistant", color = Mint, fontWeight = FontWeight.Bold); Text("A calmer way to communicate your availability.", color = Color.White); Text("Created by Nexus Technologies.", color = Muted); Text("Version 1.1.1", color = Muted) } }
-        item { OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) { Text("Sign out") } }
+        item {
+            CardBox {
+                Text("Premium membership", color = Mint, fontWeight = FontWeight.Bold)
+                Text("$1.50 monthly or $18 yearly. Eligible new subscribers may receive a 3-day trial after billing is connected.", color = Muted, fontSize = 12.sp)
+                Button(onClick = onOpenPremium, modifier = Modifier.fillMaxWidth()) { Text("View Premium") }
+            }
+        }
+        item {
+            CardBox {
+                Text("About Smart Presence caller", color = Mint, fontWeight = FontWeight.Bold)
+                Text("A smarter way to manage calls, messages and availability.", color = Color.White)
+                Text("Developed by Nexus Technologies.", color = Muted, fontSize = 12.sp)
+                Text("Version 1.1.1", color = Muted, fontSize = 11.sp)
+            }
+        }
     }
 }
 @Composable
