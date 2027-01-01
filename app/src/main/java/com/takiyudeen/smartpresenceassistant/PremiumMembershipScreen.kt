@@ -55,12 +55,12 @@ fun PremiumMembershipScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         }
         Surface(color = PremiumPanel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("YOUR MEMBERSHIP", color = PremiumMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("Free plan", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                Text("Premium is not active", color = PremiumMuted, fontSize = 13.sp)
+                Text("MEMBERSHIP STATUS", color = PremiumMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Billing not connected", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Text("Your current subscription will appear here when secure billing is integrated.", color = PremiumMuted, fontSize = 13.sp)
             }
         }
-        Text("Premium benefits", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Text("Planned Premium benefits", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
         listOf("Ad-free experience", "Advanced Caller Assistant", "Smart availability automation",
             "Custom call and message rules", "Advanced spam protection", "Detailed activity reports",
             "Premium themes and personalisation").forEach { feature ->
@@ -93,7 +93,7 @@ fun PremiumMembershipScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
             color = PremiumMuted, fontSize = 12.sp)
         Text("*The 3-day trial is subject to eligibility and will only begin after secure subscription billing is connected.",
             color = PremiumMuted, fontSize = 11.sp)
-        Text("Basic calling, messaging and call history remain available on the Free plan.",
+        Text("Basic calling, messaging and call history will remain available without a Premium subscription.",
             color = PremiumMuted, fontSize = 12.sp)
     }
 }
