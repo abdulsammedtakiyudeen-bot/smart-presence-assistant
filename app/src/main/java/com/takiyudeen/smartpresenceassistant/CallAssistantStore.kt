@@ -41,7 +41,7 @@ object CallAssistantStore {
             .edit().putString(KEY_FOLLOW_UP_MESSAGE, message).apply()
     }
 
-    // This records the user's preference only. It does not send SMS.
+    // The preference is checked by AutoReply before a follow-up SMS is requested.
     fun wantsAutomaticSms(context: Context): Boolean =
         prefs(context)
             .getBoolean(KEY_AUTO_SMS_PREFERENCE, false)
