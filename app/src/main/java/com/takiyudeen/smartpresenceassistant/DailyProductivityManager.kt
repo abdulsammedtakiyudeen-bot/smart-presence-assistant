@@ -111,7 +111,12 @@ object DailyProductivityManager {
             .remove(FOCUS_MODE).remove(FOCUS_MINUTES).remove(FOCUS_TASK_ID).remove(FOCUS_TASK_TITLE).apply()
     }
 
-    fun cancelScheduledAlarms(context: Context) {\n        cancelMorningReminder(context)\n        stopFocus(context)\n    }\n\n    fun focusEndAt(context: Context): Long = prefs(context).getLong(FOCUS_END, 0L)
+    fun cancelScheduledAlarms(context: Context) {
+        cancelMorningReminder(context)
+        stopFocus(context)
+    }
+
+    fun focusEndAt(context: Context): Long = prefs(context).getLong(FOCUS_END, 0L)
     fun previousMode(context: Context): String = prefs(context).getString(FOCUS_PREVIOUS, "Available") ?: "Available"
     fun focusMode(context: Context): String = prefs(context).getString(FOCUS_MODE, "Study") ?: "Study"
     fun focusMinutes(context: Context): Int = prefs(context).getInt(FOCUS_MINUTES, 25)
