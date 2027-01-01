@@ -18,7 +18,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -94,7 +96,7 @@ fun CallsHub(modifier: Modifier) {
                 color = Color(0xFF087FE8)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Contacts, contentDescription = "Open contacts", tint = Color.White, modifier = Modifier.size(25.dp))
+                    Icon(Icons.Default.Person, contentDescription = "Open contacts", tint = Color.White, modifier = Modifier.size(25.dp))
                 }
             }
         }
@@ -176,7 +178,7 @@ fun ContactsScreen(modifier: Modifier, favourites: Boolean, externalQuery: Strin
     var granted by remember { mutableStateOf(c.checkSelfPermission(READ_CONTACTS) == 0) }
     var version by remember { mutableStateOf(0) }
     var people by remember { mutableStateOf<List<Person>?>(null) }
-    var query by remember(externalQuery) { mutableStateOf(externalQuery) }
+    var localQuery by remember { mutableStateOf("") }
     var byLast by remember { mutableStateOf(false) }
     var chosen by remember { mutableStateOf<Long?>(null) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
@@ -197,15 +199,36 @@ fun ContactsScreen(modifier: Modifier, favourites: Boolean, externalQuery: Strin
                 Text("Allow contacts to list and search them. They stay on this phone.")
                 Button({ ask.launch(READ_CONTACTS) }) { Text("Allow contacts") }
             } else {
-                TextButton({ byLast = !byLast }) { Text(if (byLast) "Sorted by last name" else "Sorted by first name") }
-                val digits = query.filter { it.isDigit() }
+                OutlinedTextField(
+                    value = localQuery,
+                    onValueChange = { localQuery = it },
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(64.dp),
+                    singleLine = true,
+                    placeholder = { Text("Search name or number", color = Color(0xFF9AA3B2), fontSize = 18.sp) },
+                    leadingIcon = { Icon(Icons.Default.Search, null, tint = Color(0xFFB5C0D0)) },
+                    shape = RoundedCornerShape(7.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                        focusedContainerColor = Color.Black, unfocusedContainerColor = Color.Black,
+                        focusedBorderColor = Color(0xFF777D88), unfocusedBorderColor = Color(0xFF454A54),
+                        cursorColor = Color(0xFF2585FF)
+                    )
+                )
+                TextButton({ byLast = !byLast }) { Text(if (byLast) "Sorted by last name" else "Sorted by first name", color = Color(0xFF2585FF)) }
+                val localDigits = localQuery.filter { it.isDigit() }
+                val globalDigits = externalQuery.filter { it.isDigit() }
                 fun label(p: Person) = if (byLast) p.alt.ifBlank { p.name } else p.name
-                val shown = people.orEmpty().filter { p -> (!favourites || p.starred) && (p.name.contains(query, true) || p.alt.contains(query, true) ||
-                    (digits.isNotEmpty() && p.numbers.any { n -> n.filter { it.isDigit() }.contains(digits) })) }.sortedBy { label(it).lowercase() }
+                val shown = people.orEmpty().filter { p ->
+                    val localMatch = localQuery.isBlank() || p.name.contains(localQuery, true) || p.alt.contains(localQuery, true) ||
+                        (localDigits.isNotEmpty() && p.numbers.any { n -> n.filter { it.isDigit() }.contains(localDigits) })
+                    val globalMatch = externalQuery.isBlank() || p.name.contains(externalQuery, true) || p.alt.contains(externalQuery, true) ||
+                        (globalDigits.isNotEmpty() && p.numbers.any { n -> n.filter { it.isDigit() }.contains(globalDigits) })
+                    (!favourites || p.starred) && localMatch && globalMatch
+                }.sortedBy { label(it).lowercase() }
                 val entries = mutableListOf<Any>()
                 shown.groupBy { p -> (label(p).firstOrNull() ?: '#').uppercaseChar().let { if (it.isLetter()) it else '#' } }
                     .forEach { (letter, group) -> entries.add(letter); entries.addAll(group) }
-                if (people == null) Text("Loading…") else if (shown.isEmpty()) Text(if (query.isNotEmpty()) "No results." else "Nothing here yet.")
+                if (people == null) Text("Loading…") else if (shown.isEmpty()) Text(if (localQuery.isNotEmpty() || externalQuery.isNotEmpty()) "No results." else "Nothing here yet.")
                 Row {
                     LazyColumn(Modifier.weight(1f), list) { items(entries) { e ->
                         if (e is Person) Row(Modifier.fillMaxWidth().clickable { chosen = e.id }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
