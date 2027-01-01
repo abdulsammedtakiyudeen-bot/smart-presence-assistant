@@ -59,13 +59,23 @@ private fun ContactAvatar(p: Person, size: Int) {
 @Composable
 fun CallsHub(modifier: Modifier) {
     var page by remember { mutableStateOf(0) }
+    var search by remember { mutableStateOf("") }
     Column(modifier.fillMaxSize().background(Color.Black)) {
-        Row(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(value = search, onValueChange = { search = it },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            singleLine = true, placeholder = { Text("Search names and numbers", color = Color.Gray) },
+            leadingIcon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Search, null) },
+            shape = RoundedCornerShape(28.dp), colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Color(0xFF3988FF), unfocusedBorderColor = Color(0xFF30343C)))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("Recent", "Contacts", "Favourites").forEachIndexed { i, label ->
-                FilterChip(page == i, { page = i }, { Text(label, color = Color.White) })
+                FilterChip(selected = page == i, onClick = { page = i },
+                    label = { Text(label, color = Color.White, maxLines = 1) },
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF173B6A)))
             }
         }
-        if (page == 0) CallsScreen(Modifier.weight(1f)) else ContactsScreen(Modifier.weight(1f), page == 2)
+        if (page == 0) CallsScreen(Modifier.weight(1f), showSearch = false, externalQuery = search)
+        else ContactsScreen(Modifier.weight(1f), page == 2)
     }
 }
 
