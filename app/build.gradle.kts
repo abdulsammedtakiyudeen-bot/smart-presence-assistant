@@ -11,7 +11,7 @@ android {
         applicationId = "com.takiyudeen.smartpresenceassistant"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
+        versionCode = 10
         versionName = "1.1.1"
         buildConfigField("String", "SUPABASE_URL", "\"https://ndbdanwjgcdzjtcnmfgh.supabase.co\"")
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_UsTnrq6XwjVyvwjpBgrCsQ_STMx-HpJ\"")
