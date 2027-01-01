@@ -17,7 +17,7 @@ object AutoReply {
     fun send(context: Context, number: String): Boolean {
         val normalized = number.filter { it.isDigit() || it == '+' }
         if (!Regex("^\\+?[0-9]{9,15}$").matches(normalized)) return false
-        if (!CallAssistantStore.wantsAutomaticSms(context)) return false
+        if (isException(context, normalized) || !CallAssistantStore.wantsAutomaticSms(context)) return false
         if (context.checkSelfPermission(Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
             return false
         }
@@ -27,7 +27,8 @@ object AutoReply {
         val now = System.currentTimeMillis()
         if (now - prefs.getLong(key, 0L) < COOLDOWN_MS) return false
 
-        val message = CallAssistantStore.followUpMessage(context).trim()
+        val message = modeMessage(context, CallAssistantStore.activeMode(context))
+            .ifBlank { CallAssistantStore.followUpMessage(context) }.trim()
             .ifBlank { "I can't answer right now. I'll get back to you when I'm available." }
 
         return runCatching {

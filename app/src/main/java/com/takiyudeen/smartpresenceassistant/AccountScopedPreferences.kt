@@ -9,7 +9,10 @@ import android.content.SharedPreferences
  */
 object AccountScopedPreferences {
     fun get(context: Context, legacyName: String): SharedPreferences {
+        val hint = context.getSharedPreferences("account_hint", Context.MODE_PRIVATE)
         val userId = AuthRepository.currentUserId()
+            ?.also { if (hint.getString("id", null) != it) hint.edit().putString("id", it).apply() }
+            ?: hint.getString("id", null)
         if (userId.isNullOrBlank()) {
             return context.getSharedPreferences("$legacyName-signed_out", Context.MODE_PRIVATE)
         }

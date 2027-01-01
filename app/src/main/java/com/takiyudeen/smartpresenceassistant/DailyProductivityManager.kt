@@ -83,10 +83,10 @@ object DailyProductivityManager {
         return if (p.getString(FOCUS_COUNT_DATE, null) == todayKey()) p.getInt(FOCUS_COUNT, 0) else 0
     }
 
-    fun startFocus(context: Context, minutes: Int, focusMode: String, previousMode: String, taskId: String? = null, taskTitle: String? = null) {
+    fun startFocus(context: Context, minutes: Int, focusMode: String, previousMode: String, taskId: String? = null, taskTitle: String? = null, seconds: Int = minutes * 60, resumed: Boolean = false) {
         val count = focusSessionsToday(context)
-        prefs(context).edit().putString(FOCUS_COUNT_DATE, todayKey()).putInt(FOCUS_COUNT, count + 1).apply()
-        val endAt = System.currentTimeMillis() + minutes * 60_000L
+        prefs(context).edit().putString(FOCUS_COUNT_DATE, todayKey()).putInt(FOCUS_COUNT, if (resumed) count else count + 1).apply()
+        val endAt = System.currentTimeMillis() + seconds * 1000L
         prefs(context).edit()
             .putLong(FOCUS_END, endAt)
             .putString(FOCUS_PREVIOUS, previousMode)
@@ -123,7 +123,7 @@ object DailyProductivityManager {
     fun focusTaskTitle(context: Context): String? = prefs(context).getString(FOCUS_TASK_TITLE, null)
     fun focusTaskId(context: Context): String? = prefs(context).getString(FOCUS_TASK_ID, null)
 
-    fun focusSoundEnabled(context: Context): Boolean = prefs(context).getBoolean(FOCUS_SOUND_ENABLED, true)
+    fun focusSoundEnabled(context: Context): Boolean = prefs(context).getBoolean(FOCUS_SOUND_ENABLED, false)
 
     fun setFocusSoundEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(FOCUS_SOUND_ENABLED, enabled).apply()
