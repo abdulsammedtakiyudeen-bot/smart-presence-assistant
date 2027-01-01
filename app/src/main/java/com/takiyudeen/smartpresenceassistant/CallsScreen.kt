@@ -83,7 +83,7 @@ fun DialPad(start: String = "", onKey: ((Char) -> Unit)? = null) {
 }
 
 @Composable
-fun CallsScreen(modifier: Modifier, showSearch: Boolean = true, externalQuery: String = "") {
+fun CallsScreen(modifier: Modifier, showSearch: Boolean = true, externalQuery: String = "", showDialPadButton: Boolean = true) {
     val c = LocalContext.current
     var allowed by remember { mutableStateOf(false) }
     var rows by remember { mutableStateOf(emptyList<CallRow>()) }
@@ -107,7 +107,7 @@ fun CallsScreen(modifier: Modifier, showSearch: Boolean = true, externalQuery: S
                 Text("Make this your phone app, then allow call history and contacts to see your calls.")
                 Button({ ask.launch(arrayOf(READ_CALL_LOG, WRITE_CALL_LOG, READ_CONTACTS, CALL_PHONE)) }) { Text("Allow") }
             }
-            TextButton({ pad = !pad }) { Text(if (pad) "Show recent calls" else "Open dial pad") }
+            if (showDialPadButton) TextButton({ pad = !pad }) { Text(if (pad) "Show recent calls" else "Open dial pad") }
             if (pad) DialPad() else {
                 if (showSearch) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search names and numbers") })
                 Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
