@@ -805,25 +805,54 @@ private fun CallsPage(mod: Modifier, mode: String, onMode: (String) -> Unit) {
     var number by remember { mutableStateOf("") }
     var allowed by remember { mutableStateOf(callExceptions(context)) }
     fun save(next: Set<String>) {
-        AccountScopedPreferences.get(context, "call_exceptions").edit().putStringSet("numbers", next).apply(); allowed = next
+        AccountScopedPreferences.get(context, "call_exceptions").edit().putStringSet("numbers", next).apply()
+        allowed = next
     }
-    LazyColumn(mod.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { Text("Call & Message Assistant", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
-        item { CardBox { Text("Mode: $mode", color = Color.White)
-            listOf("Available", "Class", "Study", "Meeting", "Rest", "Driving", "Custom").chunked(3).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { row.forEach { m -> FilterChip(mode == m, { onMode(m) }, { Text(m, color = Mint) }) } }
-            } } }
+    LazyColumn(mod.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(top = 18.dp, bottom = 28.dp)) {
+        item {
+            Text("Caller Assistant", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Text("Manage how Smart Presence handles interruptions.", color = Muted, fontSize = 13.sp)
+        }
+        item {
+            CardBox {
+                Text("CURRENT MODE", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(mode, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                listOf("Available", "Class", "Study", "Meeting", "Rest", "Driving", "Custom").chunked(3).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { m -> FilterChip(selected = mode == m, onClick = { onMode(m) }, label = { Text(m) }) }
+                    }
+                }
+            }
+        }
         item { ActivationCard(mode) }
         item {
-            var text by remember(mode) { mutableStateOf(modeMessage(context, mode)) }
-            CardBox { Text("Reply for $mode mode", color = Mint)
-                OutlinedTextField(text, { text = it; saveModeMessage(context, mode, it) }, label = { Text("Blank uses your general reply") }) }
+            CardBox {
+                Text("Automatic replies", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Reply message for $mode", color = Muted, fontSize = 12.sp)
+                var reply by remember(mode) { mutableStateOf(modeMessage(context, mode)) }
+                OutlinedTextField(value = reply, onValueChange = { reply = it; saveModeMessage(context, mode, it) },
+                    modifier = Modifier.fillMaxWidth(), placeholder = { Text("Use your general reply") }, minLines = 2)
+            }
         }
         item { CallAssistantSettingsSection() }
-        item { CardBox { Text("Always allow these numbers", color = Mint)
-            OutlinedTextField(number, { number = it }, label = { Text("Phone number") })
-            Button({ val key = number.filter { it.isDigit() }.takeLast(9); if (key.length == 9) { save(allowed + key); number = "" } }) { Text("Add") }
-            allowed.forEach { n -> TextButton({ save(allowed - n) }) { Text("Remove …$n") } }
-        } }
+        item {
+            CardBox {
+                Text("Allowed contacts", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("These numbers can bypass your selected availability rules.", color = Muted, fontSize = 12.sp)
+                OutlinedTextField(value = number, onValueChange = { number = it }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Phone number") }, singleLine = true)
+                Button(onClick = {
+                    val key = number.filter { it.isDigit() }.takeLast(9)
+                    if (key.length == 9) { save(allowed + key); number = "" }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Add allowed number") }
+                allowed.forEach { n ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("••• $n", color = Color.White, modifier = Modifier.weight(1f))
+                        TextButton({ save(allowed - n) }) { Text("Remove") }
+                    }
+                }
+            }
+        }
     }
 }
