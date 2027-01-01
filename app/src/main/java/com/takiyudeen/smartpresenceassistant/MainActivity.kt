@@ -84,9 +84,12 @@ private fun PresenceApp(initialTab: String = "Home", onSignOut: () -> Unit) {
     val context = LocalContext.current; val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(1500); mode = CallAssistantStore.activeMode(context) }
     Scaffold(containerColor = Navy, bottomBar = {
-        NavigationBar(containerColor = Panel) {
+        NavigationBar(containerColor = Panel, tonalElevation = 0.dp) {
             listOf("Calls" to Icons.Default.Call, "Messages" to Icons.Default.Email, "Caller Assistant" to Icons.Default.Security, "Premium" to Icons.Default.Star, "You" to Icons.Default.Person).forEach { (label, icon) ->
-                NavigationBarItem(selected = tab == label, onClick = { tab = label }, icon = { Icon(icon, null) }, label = { Text(label) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Mint, selectedTextColor = Mint, indicatorColor = Navy, unselectedIconColor = Muted, unselectedTextColor = Muted))
+                NavigationBarItem(selected = tab == label, onClick = { tab = label },
+                    icon = { Icon(icon, contentDescription = label, modifier = Modifier.size(23.dp)) },
+                    label = null,
+                    colors = NavigationBarItemDefaults.colors(selectedIconColor = Mint, indicatorColor = Color(0xFF102A4E), unselectedIconColor = Muted))
             }
         }
     }) { pad ->
