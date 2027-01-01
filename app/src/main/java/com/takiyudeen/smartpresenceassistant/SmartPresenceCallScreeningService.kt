@@ -20,26 +20,49 @@ class SmartPresenceCallScreeningService : CallScreeningService() {
             return
         }
 
-        val reject = CallAssistantStore.screeningAction(this) == "REJECT"
-        val response = CallResponse.Builder()
-            .setDisallowCall(reject)
-            .setRejectCall(reject)
-            .setSilenceCall(!reject)
-            .build()
+        val selectedAction = CallAssistantStore.screeningAction(this)
+        val reject = selectedAction == "REJECT"
+        val allow = selectedAction == "ANSWER"
+        val response = if (allow) {
+            // CallScreeningService cannot answer a call. ANSWER is deliberately
+            // pass-through here: let the phone ring normally without rejecting or silencing it.
+            allowCall
+        } else {
+            CallResponse.Builder()
+                .setDisallowCall(reject)
+                .setRejectCall(reject)
+                .setSilenceCall(!reject)
+                .build()
+        }
 
         // Respond promptly: Android requires a screening response within its deadline.
         respondToCall(callDetails, response)
 
-        val caller = callDetails.handle?.schemeSpecificPart
-            ?.takeIf { it.isNotBlank() } ?: "Unknown caller"
+        val callerNumber = callDetails.handle?.schemeSpecificPart
+            ?.takeIf { it.isNotBlank() }
+        val caller = callerNumber ?: "Unknown caller"
         val mode = CallAssistantStore.activeMode(this)
-        val action = if (reject) "Rejected" else "Silenced"
+        val action = when {
+            allow -> "Allowed to ring"
+            reject -> "Rejected"
+            else -> "Silenced"
+        }
 
         PresenceLocalStore.addHistory(
             this,
             "Incoming call screened",
             "$caller · $mode · $action. Call completion is not confirmed by call screening."
         )
+
+        // Only send an automatic reply when this app explicitly rejected the call.
+        // A silenced call may still be answered, so sending an SMS then could be misleading.
+        if (reject && callerNumber != null && AutoReply.send(this, callerNumber)) {
+            PresenceLocalStore.addHistory(
+                this,
+                "Automatic SMS requested",
+                "Android accepted the SMS send request for $caller. Delivery is not confirmed."
+            )
+        }
 
         runCatching {
             PresenceNotifications.show(
