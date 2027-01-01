@@ -253,6 +253,7 @@ fun ContactsScreen(modifier: Modifier, favourites: Boolean, externalQuery: Strin
 @Composable
 private fun ContactDetails(p: Person, close: () -> Unit, changed: () -> Unit, edit: (Intent) -> Unit) {
     val c = LocalContext.current
+    var showMore by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var target by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
