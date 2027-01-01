@@ -73,28 +73,44 @@ fun CallsHub(modifier: Modifier) {
             leadingIcon = { androidx.compose.material3.Icon(Icons.Default.Search, null) },
             shape = RoundedCornerShape(28.dp), colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Color(0xFF3988FF), unfocusedBorderColor = Color(0xFF30343C)))
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Recent", "Contacts", "Favourites").forEachIndexed { i, label ->
-                FilterChip(selected = page == i, onClick = { page = i; showDialPad = false },
-                    label = { Text(label, color = Color.White, maxLines = 1) },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF173B6A)))
-            }
-        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
-                showDialPad -> Column(Modifier.fillMaxSize().padding(16.dp)) {
+                showDialPad -> Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 76.dp)) {
                     TextButton(onClick = { showDialPad = false }) { Text("← Back to calls", color = Color(0xFF7EB8FF)) }
                     DialPad()
                 }
-                page == 0 -> CallsScreen(Modifier.fillMaxSize(), showSearch = false, externalQuery = search, showDialPadButton = false)
-                else -> ContactsScreen(Modifier.fillMaxSize(), page == 2, externalQuery = search)
+                page == 0 -> CallsScreen(Modifier.fillMaxSize().padding(bottom = 76.dp), showSearch = false, externalQuery = search, showDialPadButton = false)
+                else -> ContactsScreen(Modifier.fillMaxSize().padding(bottom = 76.dp), page == 2, externalQuery = search)
             }
-            if (page == 0 && !showDialPad) FloatingActionButton(
-                onClick = { showDialPad = true },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp),
-                containerColor = Color(0xFF3988FF), contentColor = Color.White
-            ) { Icon(Icons.Default.GridView, contentDescription = "Open dial pad") }
+            Surface(
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                color = Color(0xFF111D30),
+                shape = RoundedCornerShape(24.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF263B59)),
+                shadowElevation = 12.dp
+            ) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    CallsShortcut("◷", "Recent", page == 0 && !showDialPad) { page = 0; showDialPad = false }
+                    CallsShortcut("☷", "Contacts", page == 1 && !showDialPad) { page = 1; showDialPad = false }
+                    CallsShortcut("★", "Favourites", page == 2 && !showDialPad) { page = 2; showDialPad = false }
+                    CallsShortcut("⌗", "Dial pad", showDialPad) { showDialPad = true }
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun CallsShortcut(symbol: String, label: String, selected: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Text(symbol, color = if (selected) Color(0xFF72B5FF) else Color(0xFFB8C7DA), fontSize = 22.sp)
+        Text(label, color = if (selected) Color(0xFF72B5FF) else Color(0xFFB8C7DA), fontSize = 10.sp,
+            maxLines = 1, fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal)
     }
 }
 
