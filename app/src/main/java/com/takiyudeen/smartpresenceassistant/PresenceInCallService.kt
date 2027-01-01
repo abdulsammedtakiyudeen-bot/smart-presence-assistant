@@ -13,6 +13,7 @@ class PresenceInCallService : InCallService() {
     companion object {
         val call = mutableStateOf<Call?>(null)
         val state = mutableStateOf(0)
+        val audio = mutableStateOf<CallAudioState?>(null)
         var service: PresenceInCallService? = null
         fun voiceFile(c: android.content.Context) = File(c.filesDir, "announcement.m4a")
     }
@@ -23,7 +24,7 @@ class PresenceInCallService : InCallService() {
 
     private val callback = object : Call.Callback() {
         override fun onStateChanged(c: Call, s: Int) {
-            state.value = s
+            if (c == call.value) state.value = s
             if (s == Call.STATE_ACTIVE && auto) {
                 auto = false
                 @Suppress("DEPRECATION") setAudioRoute(CallAudioState.ROUTE_SPEAKER)
@@ -33,10 +34,15 @@ class PresenceInCallService : InCallService() {
     }
 
     @Suppress("DEPRECATION")
+    override fun onCallAudioStateChanged(s: CallAudioState) { super.onCallAudioStateChanged(s); audio.value = s }
+
+    @Suppress("DEPRECATION")
     override fun onCallAdded(c: Call) {
         service = this; call.value = c; state.value = c.state
         c.registerCallback(callback)
+        audio.value = callAudioState
         showScreen()
+        if (c.state != Call.STATE_RINGING) startActivity(Intent(this, CallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         if (c.state == Call.STATE_RINGING && CallAssistantStore.activeMode(this) != "Available" &&
             CallAssistantStore.isScreeningEnabled(this) && voiceAnswerOn(this) && !isException(this, c.details.handle?.schemeSpecificPart)) {
             handler.postDelayed({
@@ -48,6 +54,8 @@ class PresenceInCallService : InCallService() {
     @Suppress("DEPRECATION")
     override fun onCallRemoved(c: Call) {
         c.unregisterCallback(callback)
+        val cause = c.details.disconnectCause
+        if (cause?.code == DisconnectCause.ERROR) android.widget.Toast.makeText(this, cause.label ?: "Call failed", android.widget.Toast.LENGTH_LONG).show()
         handler.removeCallbacksAndMessages(null)
         player?.release(); player = null; tts?.shutdown(); tts = null; auto = false
         call.value = calls.firstOrNull(); state.value = call.value?.state ?: 0

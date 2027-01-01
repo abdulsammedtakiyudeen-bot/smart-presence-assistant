@@ -1,5 +1,9 @@
 package com.takiyudeen.smartpresenceassistant
 
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Star
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.app.role.RoleManager
@@ -37,9 +41,9 @@ import kotlinx.coroutines.launch
 import io.github.jan.supabase.auth.handleDeeplinks
 import java.util.Calendar
 
-private val Navy = Color(0xFF101A2C)
-private val Panel = Color(0xFF1B2940)
-private val Mint = Color(0xFF55D6B0)
+private val Navy = Color(0xFF000000)
+private val Panel = Color(0xFF17181C)
+private val Mint = Color(0xFF3B8CFF)
 private val Muted = Color(0xFF9BAAC0)
 
 class MainActivity : ComponentActivity() {
@@ -52,28 +56,14 @@ class MainActivity : ComponentActivity() {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4102)
         }
         setContent {
-            var loggedIn by remember { mutableStateOf(AuthRepository.isLoggedIn()) }
-            var recovery by remember { mutableStateOf(intent.data?.getQueryParameter("type") == "recovery" || intent.data?.fragment?.contains("type=recovery") == true) }
+            var setup by remember { mutableStateOf(!LocalProfile.done(this)) }
             MaterialTheme(colorScheme = darkColorScheme(primary = Mint, background = Navy, surface = Panel, onSurface = Color.White)) {
-                when {
-                    recovery -> ResetPasswordScreen { recovery = false; loggedIn = true }
-                    loggedIn -> PresenceApp(initialTab = when {
-                        intent.getBooleanExtra(EXTRA_OPEN_ACTIVITY_REPORT, false) -> "Activity"
-                        intent.getBooleanExtra(EXTRA_OPEN_TASKS, false) -> "Tasks"
-                        else -> "Home"
-                    }) {
-                        TaskReminderManager.sync(this@MainActivity, emptyList())
-                        DailyProductivityManager.cancelScheduledAlarms(this@MainActivity)
-                        ScheduleAlarmManager.cancelForSignOut(this@MainActivity)
-                        AvailabilityReturnManager.cancelForSignOut(this@MainActivity)
-                        kotlinx.coroutines.MainScope().launch {
-                            getSharedPreferences("account_hint", MODE_PRIVATE).edit().clear().apply()
-                            AuthRepository.signOut()
-                            loggedIn = false
-                        }
-                    }
-                    else -> AuthScreen { loggedIn = true }
-                }
+                if (setup) ProfileEditor { setup = false }
+                else PresenceApp(initialTab = when {
+                    intent.getBooleanExtra(EXTRA_OPEN_ACTIVITY_REPORT, false) -> "Activity"
+                    intent.getBooleanExtra(EXTRA_OPEN_TASKS, false) -> "Tasks"
+                    else -> "Calls"
+                }) {}
             }
         }
     }
@@ -92,20 +82,24 @@ private fun PresenceApp(initialTab: String = "Home", onSignOut: () -> Unit) {
     var mode by remember { mutableStateOf("Available") }; var custom by remember { mutableStateOf("") }
     var returnAt by remember { mutableStateOf<String?>(null) }; var error by remember { mutableStateOf("") }
     val context = LocalContext.current; val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { runCatching { AvailabilityRepository.loadMyAvailability() }.onSuccess { mode = it.mode; CallAssistantStore.setActiveMode(context, it.mode); custom = it.customMessage.orEmpty(); returnAt = it.returnAt }.onFailure { error = it.message ?: "Could not load your presence." } }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(1500); mode = CallAssistantStore.activeMode(context) }
     Scaffold(containerColor = Navy, bottomBar = {
         NavigationBar(containerColor = Panel) {
-            listOf("Home" to Icons.Default.Home, "Tasks" to Icons.Default.Checklist, "Schedule" to Icons.Default.CalendarMonth, "Activity" to Icons.Default.History, "Profile" to Icons.Default.Person).forEach { (label, icon) ->
+            listOf("Calls" to Icons.Default.Call, "Messages" to Icons.Default.Email, "Caller Assistant" to Icons.Default.Security, "Premium" to Icons.Default.Star, "You" to Icons.Default.Person).forEach { (label, icon) ->
                 NavigationBarItem(selected = tab == label, onClick = { tab = label }, icon = { Icon(icon, null) }, label = { Text(label) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Mint, selectedTextColor = Mint, indicatorColor = Navy, unselectedIconColor = Muted, unselectedTextColor = Muted))
             }
         }
     }) { pad ->
         val setMode: (String) -> Unit = { new -> mode = new; CallAssistantStore.setActiveMode(context, new); scope.launch { runCatching { AvailabilityRepository.saveAvailability(new, custom, returnAt); AvailabilityReturnManager.schedule(context, returnAt) }.onFailure { error = it.message ?: "Save failed" }; PresenceLocalStore.addHistory(context, "Presence changed", "Changed to $new") } }
- androidx.activity.compose.BackHandler(tab != "Home") { tab = "Home" }
+ androidx.activity.compose.BackHandler(tab != "Calls") { tab = "Calls" }
  when(tab) {
             "Home" -> HomeScreen(Modifier.padding(pad), mode, setMode, custom, { custom = it }, returnAt, { returnAt = it }, error, { scope.launch { runCatching { AvailabilityRepository.saveAvailability(mode, custom, returnAt); AvailabilityReturnManager.schedule(context, returnAt) }.onSuccess { error = "Saved successfully." }.onFailure { error = it.message ?: "Save failed." } } }, onSignOut, taskToFocus, { taskToFocus = null }, onOpenPremium = { tab = "Premium" }, onOpen = { tab = it })
             "Productivity" -> ProductivityPage(Modifier.padding(pad), mode, setMode, taskToFocus, { taskToFocus = null }, { tab = "Premium" })
-            "Calls" -> CallsPage(Modifier.padding(pad), mode, setMode)
+            "Caller Assistant" -> CallsPage(Modifier.padding(pad), mode, setMode)
+            "Calls" -> CallsHub(Modifier.padding(pad))
+            "Messages" -> MessagesPage(Modifier.padding(pad))
+            "You" -> YouPage(Modifier.padding(pad)) { tab = it }
+            "Edit profile" -> ProfileEditor { tab = "You" }
             "Tasks" -> SmartTaskManagerScreen(Modifier.padding(pad), isPremium = false, onOpenPremium = { tab = "Premium" }, onStartFocus = { task -> taskToFocus = task; tab = "Productivity" })
             "Schedule" -> ScheduleScreen(Modifier.padding(pad))
             "Activity" -> ActivityScreen(Modifier.padding(pad))
@@ -139,7 +133,7 @@ private fun HomeScreen(mod: Modifier, mode: String, onMode: (String)->Unit, cust
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf(Triple("Daily Productivity Intelligence", "Focus timer and reports", "Productivity"),
                     Triple("Smart Task Manager", "$open tasks to do", "Tasks"),
-                    Triple("Call & Message Assistant", "Current mode: $mode", "Calls")).forEach { (title, sub, page) ->
+                    Triple("Call & Message Assistant", "Current mode: $mode", "Caller Assistant")).forEach { (title, sub, page) ->
                     Surface({ onOpen(page) }, Modifier.fillMaxWidth(), color = Panel, shape = RoundedCornerShape(18.dp)) {
                         Column(Modifier.padding(18.dp)) { Text(title, color = Mint, fontWeight = FontWeight.Bold); Text(sub, color = Color.White) }
                     }
