@@ -85,6 +85,17 @@ object AuthRepository {
         SupabaseClient.client.from("profiles").update({ set("avatar_url", url) }) { filter { eq("id", id) } }
         return loadMyProfile()
     }
+    // Compatibility for the existing profile form while the new editor is rolled out.
+    suspend fun updateMyProfile(displayName: String, phoneNumber: String, profession: String, bio: String) {
+        val id = auth.currentUserOrNull()?.id ?: error("Please sign in first.")
+        SupabaseClient.client.from("profiles").update({
+            set("display_name", displayName.trim())
+            set("phone_number", phoneNumber.trim().ifBlank { null })
+            set("profession", profession.trim().ifBlank { null })
+            set("bio", bio.trim().ifBlank { null })
+        }) { filter { eq("id", id) } }
+    }
+
     suspend fun updateMyProfile(
         firstName: String,
         displayName: String,
