@@ -109,7 +109,7 @@ private fun PresenceApp(initialTab: String = "Home", onSignOut: () -> Unit) {
             "Activity" -> ActivityScreen(Modifier.padding(pad))
             "Profile" -> ProfileScreen(Modifier.padding(pad), onOpenSettings = { tab = "Settings" }, onOpenPremium = { tab = "Premium" }, onSignOut = onSignOut)
             "Premium" -> PremiumMembershipScreen(Modifier.padding(pad), onBack = { tab = "Profile" })
-            else -> SettingsScreen(Modifier.padding(pad), onSignOut, onBack = { tab = "You" }, onOpenPremium = { tab = "Premium" }, onOpenProfile = { tab = "Edit profile" })
+            else -> SettingsScreen(Modifier.padding(pad), onSignOut, onBack = { tab = "You" }, onOpenPremium = { tab = "Premium" }, onOpenProfile = { tab = "Edit profile" }, onOpenAssistant = { tab = "Caller Assistant" })
         }
     }
 }
@@ -472,7 +472,8 @@ private fun SettingsScreen(
     onSignOut: () -> Unit,
     onBack: () -> Unit,
     onOpenPremium: () -> Unit,
-    onOpenProfile: () -> Unit
+    onOpenProfile: () -> Unit,
+    onOpenAssistant: () -> Unit
 ) {
     val context = LocalContext.current
     var category by remember { mutableStateOf<String?>(null) }
@@ -482,19 +483,19 @@ private fun SettingsScreen(
 
     @Composable
     fun SettingsCard(title: String, subtitle: String, action: () -> Unit) {
-        Surface(onClick = action, color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(horizontal = 15.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
+        Surface(onClick = action, color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 17.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
                     Text(subtitle, color = Muted, fontSize = 12.sp)
                 }
-                Text("›", color = Muted, fontSize = 23.sp)
+                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Muted)
             }
         }
     }
 
     LazyColumn(mod.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp)) {
+        contentPadding = PaddingValues(top = 12.dp, bottom = 30.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { if (category == null) onBack() else category = null }) {
@@ -516,19 +517,17 @@ private fun SettingsScreen(
             }
             item { SettingsCard("Your profile", "Manage your profile photo and personal details", onOpenProfile) }
             item {
-                OutlinedTextField(
-                    value = query, onValueChange = { query = it },
+                OutlinedTextField(value = query, onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("Search settings") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }
-                )
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) })
             }
             items(shown) { item ->
                 SettingsCard(item, when (item) {
                     "General" -> "Notifications, reminders and app preferences"
-                    "Calls" -> "Default phone role and call-screening access"
-                    "Messaging" -> "SMS and messaging capability status"
-                    "Premium" -> "Plans, trial information and benefits"
+                    "Calls" -> "Caller identification, SIMs and call history"
+                    "Messaging" -> "Automatic replies and SMS permission status"
+                    "Premium" -> "Membership information, plans and benefits"
                     "Privacy Center" -> "Device permissions and account controls"
                     "Block" -> "Android blocked-number settings"
                     "About" -> "App version and developer information"
@@ -573,22 +572,70 @@ private fun SettingsScreen(
                 "Calls" -> {
                     item { CardBox {
                         Text("Calling permissions", color = Mint, fontWeight = FontWeight.Bold)
-                        Text("Android requires the relevant system role before call handling features can operate.", color = Muted, fontSize = 12.sp)
+                        Text("Android requires the relevant system role before supported call-handling features can operate.", color = Muted, fontSize = 12.sp)
                         if (Build.VERSION.SDK_INT >= 29) {
                             RoleRow("Default phone app", RoleManager.ROLE_DIALER)
                             RoleRow("Call screening", RoleManager.ROLE_CALL_SCREENING)
                         } else Text("Call-screening role requires Android 10 or later.", color = Muted)
                     } }
+                    item {
+                        val telecom = remember { context.getSystemService(android.telecom.TelecomManager::class.java) }
+                        val accounts = remember { runCatching { telecom.callCapablePhoneAccounts }.getOrDefault(emptyList()) }
+                        CardBox {
+                            Text("SIM management", color = Mint, fontWeight = FontWeight.Bold)
+                            if (accounts.isEmpty()) {
+                                Text("Android has not reported any call-capable SIM accounts to this app.", color = Muted, fontSize = 12.sp)
+                            } else {
+                                Text("SIM accounts available on this device:", color = Muted, fontSize = 12.sp)
+                                accounts.forEachIndexed { index, account ->
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.SimCard, contentDescription = null, tint = Mint)
+                                        Text(telecom.getPhoneAccount(account)?.label?.toString() ?: "SIM ${index + 1}",
+                                            color = Color.White, modifier = Modifier.padding(start = 10.dp))
+                                    }
+                                }
+                                Text("Choose a SIM from the dial pad or call screen when placing a call. Availability depends on your device and carrier.", color = Muted, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    item { CardBox {
+                        Text("Caller identification", color = Mint, fontWeight = FontWeight.Bold)
+                        Text("Names and photos can be matched against contacts stored on your device when Contacts permission is granted. An external caller-ID or spam-identification database is not connected.", color = Muted, fontSize = 12.sp)
+                    } }
                     item { CardBox {
                         Text("Call history", color = Mint, fontWeight = FontWeight.Bold)
-                        Text("Call history is read from the device only when the required Android permission is granted. History filters and display are available in Calls.", color = Muted, fontSize = 12.sp)
+                        Text("Recent calls are read from Android call history when permission is granted. Incoming, outgoing, missed and rejected filters are available on the Calls screen.", color = Muted, fontSize = 12.sp)
+                        OutlinedButton(onClick = {
+                            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Review call and contacts permissions") }
+                    } }
+                    item { CardBox {
+                        Text("Caller Assistant", color = Mint, fontWeight = FontWeight.Bold)
+                        Text("Configure availability-based screening, allowed contacts and supported follow-up actions.", color = Muted, fontSize = 12.sp)
+                        Button(onClick = onOpenAssistant, modifier = Modifier.fillMaxWidth()) { Text("Open Caller Assistant") }
                     } }
                 }
                 "Messaging" -> {
+                    item {
+                        val activeMode = CallAssistantStore.activeMode(context)
+                        var reply by remember(activeMode) { mutableStateOf(modeMessage(context, activeMode)) }
+                        val receiveGranted = context.checkSelfPermission(android.Manifest.permission.RECEIVE_SMS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                        val sendGranted = context.checkSelfPermission(android.Manifest.permission.SEND_SMS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                        CardBox {
+                            Text("Automatic replies", color = Mint, fontWeight = FontWeight.Bold)
+                            Text("Reply template for your current mode: $activeMode", color = Muted, fontSize = 12.sp)
+                            OutlinedTextField(value = reply, onValueChange = { reply = it; saveModeMessage(context, activeMode, it) },
+                                modifier = Modifier.fillMaxWidth(), minLines = 2, label = { Text("Automatic reply message") })
+                            Text("Incoming SMS permission: ${if (receiveGranted) "Granted" else "Not granted"}", color = if (receiveGranted) Mint else Color.White, fontSize = 12.sp)
+                            Text("Send SMS permission: ${if (sendGranted) "Granted" else "Not granted"}", color = if (sendGranted) Mint else Color.White, fontSize = 12.sp)
+                            Text("Replies are limited by the app's per-number cooldown. Android accepting an SMS request does not confirm delivery; carrier charges may apply.", color = Muted, fontSize = 12.sp)
+                            Button(onClick = onOpenAssistant, modifier = Modifier.fillMaxWidth()) { Text("Open Caller Assistant controls") }
+                        }
+                    }
                     item { CardBox {
-                        Text("SMS support", color = Mint, fontWeight = FontWeight.Bold)
-                        Text("The full SMS inbox, conversation and compose experience is not implemented yet. Keep your current messaging app as the default SMS app for now.", color = Muted, fontSize = 13.sp)
-                        Text("Automatic replies are configured under Caller Assistant and require SMS permission. A send request does not guarantee delivery.", color = Muted, fontSize = 12.sp)
+                        Text("SMS app status", color = Mint, fontWeight = FontWeight.Bold)
+                        Text("The full SMS inbox, conversation and compose experience is not implemented yet. Keep your current messaging app as the default SMS app.", color = Muted, fontSize = 12.sp)
+                        Text("Smart Presence currently provides configured automatic replies only; it is not a replacement SMS inbox.", color = Muted, fontSize = 12.sp)
                     } }
                 }
                 "Premium" -> item { CardBox {
