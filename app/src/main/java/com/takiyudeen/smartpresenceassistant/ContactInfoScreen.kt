@@ -6,9 +6,12 @@ import android.net.Uri
 import android.provider.BlockedNumberContract
 import android.provider.ContactsContract.Contacts
 import android.provider.ContactsContract.Data
+import android.provider.ContactsContract.RawContacts
+import android.provider.ContactsContract.CommonDataKinds.StructuredName
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
@@ -17,6 +20,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.*
+import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +49,9 @@ private fun RowScope.Action(icon: ImageVector, label: String, fill: Color, onCli
 fun ContactInfo(p: Person, close: () -> Unit, changed: () -> Unit, edit: (Intent) -> Unit) {
     val c = LocalContext.current
     var message by remember { mutableStateOf("") }
+    var displayName by remember(p.id, p.name) { mutableStateOf(p.name) }
+    var nameDraft by remember(p.id, p.name) { mutableStateOf(p.name) }
+    var editingName by remember { mutableStateOf(false) }
     var target by remember { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
     var modes by remember { mutableStateOf(false) }
@@ -85,7 +92,37 @@ fun ContactInfo(p: Person, close: () -> Unit, changed: () -> Unit, edit: (Intent
         val iso = (c.getSystemService(Context.TELEPHONY_SERVICE) as android.telephony.TelephonyManager).simCountryIso.uppercase()
         val full = number?.let { android.telephony.PhoneNumberUtils.formatNumberToE164(it, iso) ?: it.takeIf { n -> n.startsWith("+") } }
         if (full == null) message = "Add the country code to open WhatsApp."
-        else start(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + full.filter { it.isDigit() })).setPackage("com.whatsapp"), "WhatsApp is not installed.")
+        else start(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + full.filter { it.isDigit() })).setPackage("com.whatsapp"),
+            "WhatsApp is not installed. Install WhatsApp to message or call this contact.")
+    }
+    fun saveContactName() {
+        val updatedName = nameDraft.trim()
+        if (updatedName.isBlank()) { message = "Contact name cannot be empty."; return }
+        if (p.id < 0) { message = "Save this contact to your phone before editing its name."; return }
+        write {
+            runCatching {
+                var updated = 0
+                c.contentResolver.query(RawContacts.CONTENT_URI, arrayOf(RawContacts._ID),
+                    RawContacts.CONTACT_ID + "=?", arrayOf(p.id.toString()), null)?.use { raw ->
+                    while (raw.moveToNext()) {
+                        val rawId = raw.getLong(0)
+                        val values = ContentValues().apply {
+                            put(StructuredName.GIVEN_NAME, updatedName)
+                            put(StructuredName.FAMILY_NAME, "")
+                        }
+                        updated += c.contentResolver.update(Data.CONTENT_URI, values,
+                            Data.RAW_CONTACT_ID + "=? AND " + Data.MIMETYPE + "=?",
+                            arrayOf(rawId.toString(), StructuredName.CONTENT_ITEM_TYPE))
+                    }
+                }
+                if (updated > 0) {
+                    displayName = updatedName
+                    editingName = false
+                    message = "Contact name updated."
+                    changed()
+                } else message = "Android could not update this contact. It may belong to a read-only account."
+            }.onFailure { message = "Could not update contact: " + (it.message ?: "unknown error") }
+        }
     }
     fun star() = write {
         runCatching { c.contentResolver.update(Uri.withAppendedPath(Contacts.CONTENT_URI, p.id.toString()),
@@ -134,7 +171,21 @@ fun ContactInfo(p: Person, close: () -> Unit, changed: () -> Unit, edit: (Intent
                 Box(Modifier.size(148.dp).border(5.dp, Brush.sweepGradient(listOf(Blue, Color(0xFF17E58B), Blue)), CircleShape).padding(10.dp)) {
                     ContactAvatar(p, 128)
                 }
-                Text(contactDisplayName(p.name), fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                if (editingName) {
+                    OutlinedTextField(value = nameDraft, onValueChange = { nameDraft = it },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Contact name") })
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        TextButton(onClick = { nameDraft = displayName; editingName = false }) { Text("Cancel") }
+                        Button(onClick = { saveContactName() }) { Text("Save name") }
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        Text(contactDisplayName(displayName), fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                        if (p.id >= 0) IconButton(onClick = { nameDraft = displayName; editingName = true }) {
+                            Icon(Icons.Default.Edit, contentDescription = "Edit contact name", tint = Blue)
+                        }
+                    }
+                }
                 Text(number ?: "No phone number", fontSize = 18.sp, color = Soft)
                 Box(Modifier.card().clickable { modes = true }.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -155,11 +206,17 @@ fun ContactInfo(p: Person, close: () -> Unit, changed: () -> Unit, edit: (Intent
                     Action(Icons.Default.Call, "Call", Blue) { call() }
                     Action(Icons.Default.Chat, "Message", Color(0xFF17246A)) {
                         if (number != null) start(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)), "No messaging app found.") }
-                    Action(Icons.Default.Forum, "WhatsApp", Color(0xFF12924A)) { whatsapp() }
-                    Action(Icons.Default.Edit, if (p.id >= 0) "Edit" else "Save", Color(0xFF17246A)) {
-                        edit(if (p.id >= 0) Intent(Intent.ACTION_EDIT).setDataAndType(Contacts.getLookupUri(p.id, p.key), Contacts.CONTENT_ITEM_TYPE)
-                        else Intent(android.provider.ContactsContract.Intents.Insert.ACTION).setType(Contacts.CONTENT_TYPE)
-                            .putExtra(android.provider.ContactsContract.Intents.Insert.PHONE, number)) }
+                    Column(Modifier.weight(1f).clickable { whatsapp() }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        val whatsappIcon = remember {
+                            runCatching { c.packageManager.getApplicationIcon("com.whatsapp").toBitmap().asImageBitmap() }.getOrNull()
+                        }
+                        Box(Modifier.size(56.dp).background(Color(0xFF12924A), CircleShape)
+                            .border(1.dp, Color(0xFF3B4DB0), CircleShape), Alignment.Center) {
+                            if (whatsappIcon != null) Image(whatsappIcon, contentDescription = "WhatsApp", modifier = Modifier.size(34.dp))
+                            else Icon(Icons.Default.Chat, contentDescription = "WhatsApp", tint = Color.White)
+                        }
+                        Text("WhatsApp", fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+                    }
                     Action(Icons.Default.Block, if (blocked) "Unblock" else "Block", Color(0xFF17246A)) { block() }
                 }
                 if (message.isNotBlank()) Text(message, color = Soft)
