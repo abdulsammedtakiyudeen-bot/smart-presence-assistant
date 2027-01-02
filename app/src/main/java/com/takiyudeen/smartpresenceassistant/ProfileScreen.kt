@@ -125,8 +125,12 @@ fun ProfileScreen(
                     }
                     Text(p?.displayName.orEmpty().ifBlank { "Your display name" }, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     Text("Smart Presence Profile", color = ProfileMint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    if (!p?.country.isNullOrBlank() || !p?.city.isNullOrBlank()) {
-                        Text(listOfNotNull(p?.city?.takeIf { it.isNotBlank() }, p?.country?.takeIf { it.isNotBlank() }).joinToString(", "), color = ProfileMuted, fontSize = 13.sp)
+                    val visibleLocation = listOfNotNull(
+                        p?.city?.takeIf { p.showCity && it.isNotBlank() },
+                        p?.country?.takeIf { p.showCountry && it.isNotBlank() }
+                    ).joinToString(", ")
+                    if (visibleLocation.isNotBlank()) {
+                        Text(visibleLocation, color = ProfileMuted, fontSize = 13.sp)
                     }
                     Button(
                         onClick = onEditProfile,
