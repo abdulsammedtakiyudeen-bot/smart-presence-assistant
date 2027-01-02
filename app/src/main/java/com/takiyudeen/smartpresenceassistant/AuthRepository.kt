@@ -37,6 +37,9 @@ data class UserProfile(
     @SerialName("show_contact_email") val showContactEmail: Boolean = false
 )
 
+@Serializable
+private data class CallerSpamReportInsert(@SerialName("reporter_id") val reporterId: String, @SerialName("phone_number") val phoneNumber: String, val category: String, val details: String? = null)
+
 object AuthRepository {
     private val auth = SupabaseClient.client.auth
     suspend fun signUp(name: String, email: String, password: String) {
@@ -119,6 +122,12 @@ object AuthRepository {
             set("city", city.trim().ifBlank { null })
             set("contact_email", contactEmail.trim().ifBlank { null })
         }) { filter { eq("id", id) } }
+    }
+    suspend fun submitCallerSpamReport(phoneNumber: String, category: String, details: String) {
+        val id = auth.currentUserOrNull()?.id ?: error("Sign in to submit a caller report.")
+        require(phoneNumber.matches(Regex("^\\\\+[1-9][0-9]{6,14}$"))) { "Use a valid international phone number." }
+        require(category in setOf("spam", "telemarketing", "scam_suspected", "harassment", "other"))
+        SupabaseClient.client.from("caller_spam_reports").insert(CallerSpamReportInsert(id, phoneNumber, category, details.trim().ifBlank { null }))
     }
     suspend fun signOut() { auth.signOut() }
     fun currentUserId(): String? = auth.currentUserOrNull()?.id
