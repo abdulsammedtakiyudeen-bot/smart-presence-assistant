@@ -1,163 +1,432 @@
-
 package com.takiyudeen.smartpresenceassistant
 
+import android.app.DatePickerDialog
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import java.time.LocalDate
+import java.util.Locale
 import kotlinx.coroutines.launch
+
+private val ProfileBg = Color(0xFF071B17)
+private val ProfilePanel = Color(0xFF102B23)
+private val ProfilePanel2 = Color(0xFF15372C)
+private val ProfileMint = Color(0xFF65D6A5)
+private val ProfileCyan = Color(0xFF55CFC4)
+private val ProfileMuted = Color(0xFFA8BDB5)
 
 @Composable
 fun ProfileScreen(
-    onBack: () -> Unit
+    modifier: Modifier,
+    onOpenSettings: () -> Unit,
+    onOpenPremium: () -> Unit,
+    onSignOut: () -> Unit,
+    onEditProfile: () -> Unit = {}
 ) {
-    var displayName by remember { mutableStateOf("") }
-    var phoneNumber by remember { mutableStateOf("") }
-    var profession by remember { mutableStateOf("") }
-    var bio by remember { mutableStateOf("") }
-
+    var profile by remember { mutableStateOf<UserProfile?>(null) }
     var loading by remember { mutableStateOf(true) }
-    var saving by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
-
     val scope = rememberCoroutineScope()
 
-    val navy = Color(0xFF101A2C)
-    val panel = Color(0xFF1B2940)
-    val mint = Color(0xFF55D6B0)
-    val muted = Color(0xFF9BAAC0)
-
     LaunchedEffect(Unit) {
-        try {
-            val profile = AuthRepository.loadMyProfile()
-            displayName = profile.displayName.orEmpty()
-            phoneNumber = profile.phoneNumber.orEmpty()
-            profession = profile.profession.orEmpty()
-            bio = profile.bio.orEmpty()
-        } catch (e: Exception) {
-            message = e.message ?: "Unable to load your profile."
-        } finally {
-            loading = false
+        runCatching { AuthRepository.loadMyProfile() }
+            .onSuccess { profile = it }
+            .onFailure { message = it.message ?: "Unable to load your profile." }
+        loading = false
+    }
+
+    Column(
+        modifier.fillMaxSize().background(ProfileBg)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("My Profile", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                Text("Your Smart Presence identity", color = ProfileMuted, fontSize = 13.sp)
+            }
+            IconButton(onClick = onOpenSettings) {
+                Icon(Icons.Default.Settings, contentDescription = "Settings", tint = ProfileMint)
+            }
+        }
+
+        if (loading) {
+            Box(Modifier.fillMaxWidth().padding(36.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = ProfileMint)
+            }
+        } else {
+            val p = profile
+            Surface(
+                color = ProfilePanel,
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(contentAlignment = Alignment.BottomEnd) {
+                        if (!p?.avatarUrl.isNullOrBlank()) {
+                            AsyncImage(
+                                model = p?.avatarUrl,
+                                contentDescription = "Profile picture",
+                                modifier = Modifier.size(112.dp).clip(CircleShape)
+                                    .border(2.dp, ProfileMint, CircleShape),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Box(
+                                Modifier.size(112.dp).clip(CircleShape)
+                                    .background(ProfilePanel2).border(2.dp, ProfileMint, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    p?.displayName?.firstOrNull()?.uppercase() ?: "?",
+                                    color = ProfileMint, fontSize = 38.sp, fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                        Surface(shape = CircleShape, color = ProfileMint, modifier = Modifier.size(30.dp)) {
+                            Icon(Icons.Default.CheckCircle, contentDescription = "Profile", tint = ProfileBg, modifier = Modifier.padding(6.dp))
+                        }
+                    }
+                    Text(p?.displayName.orEmpty().ifBlank { "Your display name" }, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("Smart Presence Profile", color = ProfileMint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    if (!p?.country.isNullOrBlank() || !p?.city.isNullOrBlank()) {
+                        Text(listOfNotNull(p?.city?.takeIf { it.isNotBlank() }, p?.country?.takeIf { it.isNotBlank() }).joinToString(", "), color = ProfileMuted, fontSize = 13.sp)
+                    }
+                    Button(
+                        onClick = onEditProfile,
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ProfileMint, contentColor = ProfileBg)
+                    ) {
+                        Icon(Icons.Default.Edit, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Edit Profile", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            Surface(
+                color = ProfilePanel,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Lock, contentDescription = null, tint = ProfileMint)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Your privacy", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                    Text(
+                        "Your phone number, date of birth and email are kept private in your account. Your profile is not publicly searchable by phone number.",
+                        color = ProfileMuted, fontSize = 12.sp, lineHeight = 18.sp
+                    )
+                }
+            }
+
+            ProfileMenuRow("Upgrade to Premium", "View your membership and benefits", onOpenPremium)
+            ProfileMenuRow("Settings", "Permissions and app preferences", onOpenSettings)
+            TextButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) {
+                Text("Sign out", color = Color(0xFFFFA6A6))
+            }
+            if (message.isNotBlank()) Text(message, color = ProfileMint, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun ProfileMenuRow(title: String, subtitle: String, onClick: () -> Unit) {
+    Surface(onClick = onClick, color = ProfilePanel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, color = ProfileMuted, fontSize = 12.sp)
+            }
+            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = ProfileMuted)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EditProfileScreen(modifier: Modifier, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var profile by remember { mutableStateOf<UserProfile?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var saving by remember { mutableStateOf(false) }
+    var firstName by remember { mutableStateOf("") }
+    var displayName by remember { mutableStateOf("") }
+    var phone1 by remember { mutableStateOf("") }
+    var phone2 by remember { mutableStateOf("") }
+    var gender by remember { mutableStateOf("") }
+    var dob by remember { mutableStateOf("") }
+    var country by remember { mutableStateOf("") }
+    var city by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var avatarUrl by remember { mutableStateOf<String?>(null) }
+    var countryExpanded by remember { mutableStateOf(false) }
+    var genderExpanded by remember { mutableStateOf(false) }
+    var countryQuery by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+
+    val countries = remember {
+        Locale.getISOCountries().map { Locale("", it).getDisplayCountry(Locale.ENGLISH) }
+            .filter { it.isNotBlank() }.distinct().sorted()
+    }
+    val filteredCountries = remember(countryQuery) {
+        countries.filter { it.contains(countryQuery, ignoreCase = true) }.take(12)
+    }
+
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch {
+            runCatching {
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: error("Unable to read the selected picture.")
+                AuthRepository.uploadMyAvatar(bytes)
+            }.onSuccess {
+                profile = it
+                avatarUrl = it.avatarUrl
+                message = "Profile picture updated."
+            }.onFailure { message = it.message ?: "Unable to upload the picture." }
         }
     }
 
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = mint,
-            background = navy,
-            surface = panel,
-            onPrimary = navy,
-            onBackground = Color.White,
-            onSurface = Color.White
-        )
+    LaunchedEffect(Unit) {
+        runCatching { AuthRepository.loadMyProfile() }
+            .onSuccess { p ->
+                profile = p
+                firstName = p.firstName.orEmpty()
+                displayName = p.displayName.orEmpty()
+                phone1 = p.phoneNumber.orEmpty()
+                phone2 = p.secondPhoneNumber.orEmpty()
+                gender = p.gender.orEmpty()
+                dob = p.dateOfBirth.orEmpty()
+                country = p.country.orEmpty()
+                city = p.city.orEmpty()
+                email = p.contactEmail.orEmpty()
+                avatarUrl = p.avatarUrl
+                countryQuery = p.country.orEmpty()
+            }
+            .onFailure { message = it.message ?: "Unable to load your profile." }
+        loading = false
+    }
+
+    fun fieldColors() = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = ProfileMint,
+        unfocusedBorderColor = ProfileMuted.copy(alpha = 0.35f),
+        focusedLabelColor = ProfileMint,
+        unfocusedLabelColor = ProfileMuted,
+        focusedTextColor = Color.White,
+        unfocusedTextColor = Color.White,
+        cursorColor = ProfileMint
+    )
+
+    Column(
+        modifier.fillMaxSize().background(ProfileBg).verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(navy)
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = ProfileMint)
+            }
+            Column {
+                Text("Edit Profile", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text("Manage your personal information", color = ProfileMuted, fontSize = 12.sp)
+            }
+        }
+
+        Surface(
+            color = ProfilePanel,
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            TextButton(onClick = onBack) {
-                Text("← Back to Settings", color = mint)
-            }
-
-            Text(
-                "My Profile",
-                style = MaterialTheme.typography.headlineMedium,
-                color = Color.White
-            )
-
-            Text(
-                "Manage your personal information.",
-                color = muted
-            )
-
-            if (loading) {
-                CircularProgressIndicator(color = mint)
-            } else {
-                OutlinedTextField(
-                    value = displayName,
-                    onValueChange = { displayName = it },
-                    label = { Text("Display name") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-
-                OutlinedTextField(
-                    value = phoneNumber,
-                    onValueChange = { phoneNumber = it },
-                    label = { Text("Phone number") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-
-                OutlinedTextField(
-                    value = profession,
-                    onValueChange = { profession = it },
-                    label = { Text("Profession or occupation") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-
-                OutlinedTextField(
-                    value = bio,
-                    onValueChange = { bio = it },
-                    label = { Text("About me") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 3
-                )
-
-                if (message.isNotBlank()) {
-                    Text(message, color = mint)
-                }
-
-                Button(
-                    onClick = {
-                        scope.launch {
-                            saving = true
-                            message = ""
-
-                            try {
-                                AuthRepository.updateMyProfile(
-                                    displayName = displayName,
-                                    phoneNumber = phoneNumber,
-                                    profession = profession,
-                                    bio = bio
-                                )
-                                message = "Profile saved successfully."
-                            } catch (e: Exception) {
-                                message = e.message
-                                    ?: "Unable to save your profile."
-                            } finally {
-                                saving = false
-                            }
+            Column(
+                Modifier.fillMaxWidth().padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                Box(contentAlignment = Alignment.BottomEnd) {
+                    if (!avatarUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = avatarUrl,
+                            contentDescription = "Profile picture",
+                            modifier = Modifier.size(104.dp).clip(CircleShape).border(2.dp, ProfileMint, CircleShape),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Box(Modifier.size(104.dp).clip(CircleShape).background(ProfilePanel2).border(2.dp, ProfileMint, CircleShape), contentAlignment = Alignment.Center) {
+                            Text(displayName.firstOrNull()?.uppercase() ?: "?", color = ProfileMint, fontSize = 34.sp, fontWeight = FontWeight.Bold)
                         }
+                    }
+                    Surface(
+                        onClick = { photoPicker.launch("image/*") },
+                        shape = CircleShape,
+                        color = ProfileMint,
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Icon(Icons.Default.CameraAlt, contentDescription = "Change profile picture", tint = ProfileBg, modifier = Modifier.padding(8.dp))
+                    }
+                }
+                Text("My Profile", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Add or update your details below", color = ProfileMuted, fontSize = 12.sp)
+            }
+        }
+
+        if (loading) {
+            Box(Modifier.fillMaxWidth().padding(30.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = ProfileMint)
+            }
+        } else {
+            ProfileSectionCard("Personal information") {
+                OutlinedTextField(firstName, { firstName = it }, label = { Text("First name (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors())
+                OutlinedTextField(displayName, { displayName = it }, label = { Text("Display name *") }, modifier = Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors())
+                OutlinedTextField(phone1, { phone1 = it }, label = { Text("Phone number 1 *") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), colors = fieldColors())
+                OutlinedTextField(phone2, { phone2 = it }, label = { Text("Phone number 2 (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), colors = fieldColors())
+            }
+
+            ProfileSectionCard("Additional information") {
+                ExposedDropdownMenuBox(expanded = genderExpanded, onExpandedChange = { genderExpanded = !genderExpanded }) {
+                    OutlinedTextField(
+                        value = gender, onValueChange = {}, readOnly = true,
+                        label = { Text("Gender (optional)") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = genderExpanded) },
+                        modifier = Modifier.menuAnchor().fillMaxWidth(), colors = fieldColors()
+                    )
+                    ExposedDropdownMenu(expanded = genderExpanded, onDismissRequest = { genderExpanded = false }) {
+                        listOf("Female", "Male", "Prefer not to say").forEach { item ->
+                            DropdownMenuItem(text = { Text(item) }, onClick = { gender = item; genderExpanded = false })
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = dob, onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Date of birth (optional)") },
+                    trailingIcon = {
+                        TextButton(onClick = {
+                            val parsed = runCatching { LocalDate.parse(dob) }.getOrNull() ?: LocalDate.of(2000, 1, 1)
+                            DatePickerDialog(context, { _, y, m, d -> dob = "%04d-%02d-%02d".format(y, m + 1, d) }, parsed.year, parsed.monthValue - 1, parsed.dayOfMonth).show()
+                        }) { Text("Choose", color = ProfileMint) }
                     },
-                    enabled = !saving,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Text(if (saving) "Saving..." else "Save Profile")
+                    modifier = Modifier.fillMaxWidth(), colors = fieldColors()
+                )
+
+                ExposedDropdownMenuBox(expanded = countryExpanded, onExpandedChange = { countryExpanded = !countryExpanded }) {
+                    OutlinedTextField(
+                        value = countryQuery,
+                        onValueChange = { countryQuery = it; countryExpanded = true; country = it },
+                        label = { Text("Country (optional)") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = countryExpanded) },
+                        modifier = Modifier.menuAnchor().fillMaxWidth(),
+                        singleLine = true,
+                        colors = fieldColors()
+                    )
+                    ExposedDropdownMenu(expanded = countryExpanded, onDismissRequest = { countryExpanded = false }) {
+                        filteredCountries.forEach { item ->
+                            DropdownMenuItem(text = { Text(item) }, onClick = { country = item; countryQuery = item; countryExpanded = false })
+                        }
+                    }
+                }
+
+                OutlinedTextField(city, { city = it }, label = { Text("City (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors())
+                OutlinedTextField(email, { email = it }, label = { Text("Email (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), colors = fieldColors())
+            }
+
+            Surface(color = ProfilePanel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
+                    Icon(Icons.Default.Lock, contentDescription = null, tint = ProfileMint)
+                    Spacer(Modifier.width(9.dp))
+                    Text("Your phone numbers, date of birth and email are private. Public profile discovery is kept off by default.", color = ProfileMuted, fontSize = 12.sp, lineHeight = 17.sp)
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
+            if (message.isNotBlank()) Text(message, color = ProfileMint, fontSize = 12.sp)
+            Button(
+                onClick = {
+                    if (displayName.isBlank()) { message = "Please enter a display name."; return@Button }
+                    if (phone1.trim().length < 5) { message = "Please enter a valid first phone number."; return@Button }
+                    if (dob.isNotBlank() && runCatching { LocalDate.parse(dob) }.isFailure) { message = "Choose a valid date of birth."; return@Button }
+                    scope.launch {
+                        saving = true
+                        message = ""
+                        runCatching {
+                            AuthRepository.updateMyProfile(
+                                firstName = firstName,
+                                displayName = displayName,
+                                phoneNumber = phone1,
+                                secondPhoneNumber = phone2,
+                                gender = gender,
+                                dateOfBirth = dob,
+                                country = country,
+                                city = city,
+                                contactEmail = email
+                            )
+                            AuthRepository.loadMyProfile()
+                        }.onSuccess {
+                            profile = it
+                            avatarUrl = it.avatarUrl
+                            message = "Profile saved successfully."
+                        }.onFailure { message = it.message ?: "Unable to save your profile." }
+                        saving = false
+                    }
+                },
+                enabled = !saving,
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                shape = RoundedCornerShape(15.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = ProfileMint, contentColor = ProfileBg)
+            ) {
+                if (saving) CircularProgressIndicator(modifier = Modifier.size(20.dp), color = ProfileBg, strokeWidth = 2.dp)
+                else Text("Save Profile", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}
 
-            Text(
-                "Powered by Nexus Technologies",
-                color = muted,
-                style = MaterialTheme.typography.bodySmall
-            )
+@Composable
+private fun ProfileSectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Surface(color = ProfilePanel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, color = ProfileMint, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            content()
         }
     }
 }
