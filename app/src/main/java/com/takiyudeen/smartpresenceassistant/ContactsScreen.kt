@@ -35,31 +35,11 @@ import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 
 
-// Display-only typography helpers. Contact data and search values remain unchanged.
-private val doubleStruckUpper = "𝔸𝔹ℂ𝔻𝔼𝔽𝔾ℍ𝕀𝕁𝕂𝕃𝕄ℕ𝕆ℙℚℝ𝕊𝕋𝕌𝕍𝕎𝕏𝕐ℤ"
-private val doubleStruckLower = "𝕒𝕓𝕔𝕕𝕖𝕗𝕘𝕙𝕚𝕛𝕜𝕝𝕞𝕟𝕠𝕡𝕢𝕣𝕤𝕥𝕦𝕧𝕨𝕩𝕪𝕫"
-private val boldItalicUpper = "𝑨𝑩𝑪𝑫𝑬𝑭𝑮𝑯𝑰𝑱𝑲𝑳𝑴𝑵𝑶𝑷𝑸𝑹𝑺𝑻𝑼𝑽𝑾𝑿𝒀𝒁"
-private val boldItalicLower = "𝒂𝒃𝒄𝒅𝒆𝒇𝒈𝒉𝒊𝒋𝒌𝒍𝒎𝒏𝒐𝒑𝒒𝒓𝒔𝒕𝒖𝒗𝒘𝒙𝒚𝒛"
+// Use the device's normal Unicode font. Mathematical alphabet characters are not
+// supported consistently by Android fonts and can render as missing-glyph symbols.
+fun contactDisplayName(value: String): String = value
 
-fun contactDisplayName(value: String): String = buildString {
-    value.forEach { ch ->
-        append(when (ch) {
-            in 'A'..'Z' -> doubleStruckUpper[ch - 'A']
-            in 'a'..'z' -> doubleStruckLower[ch - 'a']
-            else -> ch
-        })
-    }
-}
-
-fun callDirectionDisplay(value: String): String = buildString {
-    value.forEach { ch ->
-        append(when (ch) {
-            in 'A'..'Z' -> boldItalicUpper[ch - 'A']
-            in 'a'..'z' -> boldItalicLower[ch - 'a']
-            else -> ch
-        })
-    }
-}
+fun callDirectionDisplay(value: String): String = value
 
 data class Person(val id: Long, val key: String, val name: String, val alt: String, val starred: Boolean, val photo: String?, val numbers: List<String>)
 
