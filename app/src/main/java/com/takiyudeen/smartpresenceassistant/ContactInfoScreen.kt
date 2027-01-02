@@ -195,7 +195,7 @@ fun ContactInfo(p: Person, close: () -> Unit, changed: () -> Unit, edit: (Intent
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(java.text.SimpleDateFormat("d MMM yyyy • h:mm a", java.util.Locale.getDefault()).format(java.util.Date(r.date)))
-                                Text("$kind$sim • ${r.number}", color = if (r.type == 3) Color(0xFFFF6B6B) else Soft, fontSize = 12.sp)
+                                Text("${callDirectionDisplay(kind)}$sim • ${r.number}", color = if (r.type == 3) Color(0xFFFF6B6B) else Soft, fontSize = 12.sp)
                             }
                             if (r.seconds > 0) Text("${r.seconds}s", color = Soft, fontSize = 12.sp)
                         }
