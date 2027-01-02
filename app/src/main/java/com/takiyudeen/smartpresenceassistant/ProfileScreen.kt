@@ -260,10 +260,10 @@ fun EditProfileScreen(modifier: Modifier, onBack: () -> Unit) {
                 profile = p
                 firstName = p.firstName.orEmpty()
                 displayName = p.displayName.orEmpty()
-                phone1 = p.phoneNumber.orEmpty()
-                phone2 = p.secondPhoneNumber.orEmpty()
                 phone1Region = inferCountryRegion(p.phoneNumber.orEmpty(), p.country.orEmpty())
                 phone2Region = inferCountryRegion(p.secondPhoneNumber.orEmpty(), p.country.orEmpty())
+                phone1 = phoneNationalPart(p.phoneNumber.orEmpty(), phone1Region)
+                phone2 = phoneNationalPart(p.secondPhoneNumber.orEmpty(), phone2Region)
                 gender = p.gender.orEmpty()
                 dob = p.dateOfBirth.orEmpty()
                 country = p.country.orEmpty()
