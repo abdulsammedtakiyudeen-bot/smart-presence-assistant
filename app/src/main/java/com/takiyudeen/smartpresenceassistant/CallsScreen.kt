@@ -358,10 +358,15 @@ fun CallsScreen(modifier: Modifier, showSearch: Boolean = true, externalQuery: S
                                 .padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                                 CallAvatar(row)
                                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                                    Text(title, color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = 16.sp)
-                                    Text("$direction · " + java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(row.date)) +
-                                        if (row.seconds > 0) " · " + android.text.format.DateUtils.formatElapsedTime(row.seconds) else "",
-                                        color = tint, fontSize = 12.sp, maxLines = 1)
+                                    Text(contactDisplayName(title), color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = 16.sp)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text(callDirectionDisplay(direction), color = tint, fontSize = 12.sp, maxLines = 1)
+                                        val simIndex = accounts.indexOfFirst { it.id == row.account }
+                                        if (simIndex >= 0 && simIndex < 2) Text("SIM ${simIndex + 1}", color = Color(0xFF9CC8FF), fontSize = 11.sp, maxLines = 1)
+                                        Text("· " + java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(row.date)) +
+                                            if (row.seconds > 0) " · " + android.text.format.DateUtils.formatElapsedTime(row.seconds) else "",
+                                            color = tint, fontSize = 12.sp, maxLines = 1)
+                                    }
                                 }
                                 IconButton(onClick = { problem = placeCall(c, row.number, selectedAccount) }) {
                                     Icon(Icons.Default.Call, contentDescription = "Call back", tint = Color(0xFF9BA3B1))
