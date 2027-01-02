@@ -143,7 +143,12 @@ class PresenceInCallService : InCallService() {
         }
     }
 
-    private fun showScreen(c: Call = call.value ?: return) {
+    private fun showScreen() {
+        val activeCall = call.value ?: return
+        showScreen(activeCall)
+    }
+
+    private fun showScreen(c: Call) {
         val number = c.details.handle?.schemeSpecificPart.orEmpty()
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
