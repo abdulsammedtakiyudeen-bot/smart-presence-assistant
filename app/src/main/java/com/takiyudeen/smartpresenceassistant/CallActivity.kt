@@ -254,7 +254,7 @@ private fun InCall(call: Call) {
                 shape = RoundedCornerShape(16.dp)) {
                 Icon(Icons.Default.KeyboardHide, null)
                 Spacer(Modifier.width(8.dp))
-                Text("Cancel / Hide Keypad", fontWeight = FontWeight.Bold)
+                Text("Hide Keypad", fontWeight = FontWeight.Bold)
             }
         }
     }
