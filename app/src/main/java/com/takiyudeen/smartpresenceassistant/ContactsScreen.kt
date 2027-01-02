@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.Person
@@ -108,7 +109,7 @@ fun CallsHub(modifier: Modifier) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = { showDialPad = false }) {
-                    Icon(Icons.Default.History, contentDescription = "Back to calls", tint = Color.White)
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Back to calls", tint = Color.White)
                 }
                 Text("Dial Pad", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             }
