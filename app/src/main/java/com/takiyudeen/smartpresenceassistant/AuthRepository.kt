@@ -125,7 +125,7 @@ object AuthRepository {
     }
     suspend fun submitCallerSpamReport(phoneNumber: String, category: String, details: String) {
         val id = auth.currentUserOrNull()?.id ?: error("Sign in to submit a caller report.")
-        require(phoneNumber.matches(Regex("^\\\\+[1-9][0-9]{6,14}$"))) { "Use a valid international phone number." }
+        require(phoneNumber.matches(Regex("^\\+[1-9][0-9]{6,14}$"))) { "Use a valid international phone number." }
         require(category in setOf("spam", "telemarketing", "scam_suspected", "harassment", "other"))
         SupabaseClient.client.from("caller_spam_reports").insert(CallerSpamReportInsert(id, phoneNumber, category, details.trim().ifBlank { null }))
     }
