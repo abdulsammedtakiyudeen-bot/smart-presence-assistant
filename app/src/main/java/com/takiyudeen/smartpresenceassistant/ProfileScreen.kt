@@ -383,6 +383,7 @@ fun EditProfileScreen(modifier: Modifier, onBack: () -> Unit) {
                         value = countryQuery,
                         onValueChange = { countryQuery = it; countryExpanded = true; country = it },
                         label = { Text("Country (optional)") },
+                        leadingIcon = { Text(countries.firstOrNull { it.name == countryQuery }?.flag.orEmpty()) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = countryExpanded) },
                         modifier = Modifier.menuAnchor().fillMaxWidth(),
                         singleLine = true,
