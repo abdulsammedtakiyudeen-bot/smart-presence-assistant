@@ -1,5 +1,10 @@
 package com.takiyudeen.smartpresenceassistant
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ButtonDefaults
 import android.Manifest.permission.*
 import android.app.role.RoleManager
 import android.content.*
@@ -38,7 +43,7 @@ import androidx.compose.ui.unit.*
 import coil.compose.AsyncImage
 import kotlinx.coroutines.*
 
-data class CallRow(val id: Long, val number: String, val name: String?, val type: Int, val date: Long, val seconds: Long)
+data class CallRow(val id: Long, val number: String, val name: String?, val type: Int, val date: Long, val seconds: Long, val account: String? = null)
 
 fun contactName(c: Context, number: String): String? = runCatching {
     if (number.isBlank()) null else c.contentResolver.query(
@@ -57,15 +62,28 @@ private fun contactPhoto(c: Context, number: String): Uri? = runCatching {
 fun loadCalls(c: Context): List<CallRow> = runCatching {
     val names = HashMap<String, String?>()
     val rows = mutableListOf<CallRow>()
-    c.contentResolver.query(Calls.CONTENT_URI, arrayOf(Calls._ID, Calls.NUMBER, Calls.TYPE, Calls.DATE, Calls.DURATION),
+    c.contentResolver.query(Calls.CONTENT_URI, arrayOf(Calls._ID, Calls.NUMBER, Calls.TYPE, Calls.DATE, Calls.DURATION, Calls.PHONE_ACCOUNT_ID),
         null, null, Calls.DATE + " DESC")?.use {
         while (rows.size < 300 && it.moveToNext()) {
             val n = it.getString(1) ?: ""
-            rows.add(CallRow(it.getLong(0), n, names.getOrPut(n) { contactName(c, n) }, it.getInt(2), it.getLong(3), it.getLong(4)))
+            rows.add(CallRow(it.getLong(0), n, names.getOrPut(n) { contactName(c, n) }, it.getInt(2), it.getLong(3), it.getLong(4), it.getString(5)))
         }
     }
     rows.toList()
 }.getOrDefault(emptyList())
+
+fun personFor(c: Context, number: String): Person {
+    val unsaved = Person(-1, "", number.ifBlank { "Private number" }, "", false, null,
+        if (number.isBlank()) emptyList() else listOf(number))
+    return runCatching {
+        c.contentResolver.query(Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)),
+            arrayOf(ContactsContract.PhoneLookup.CONTACT_ID, ContactsContract.PhoneLookup.LOOKUP_KEY, ContactsContract.PhoneLookup.DISPLAY_NAME,
+                ContactsContract.PhoneLookup.STARRED, ContactsContract.PhoneLookup.PHOTO_URI), null, null, null)?.use {
+            if (it.moveToFirst()) Person(it.getLong(0), it.getString(1) ?: "", it.getString(2) ?: number, "", it.getInt(3) == 1,
+                it.getString(4), listOf(number)) else null
+        } ?: unsaved
+    }.getOrDefault(unsaved)
+}
 
 fun placeCall(c: Context, number: String, account: PhoneAccountHandle? = null): String {
     val n = number.filter { it.isDigit() || it in "+*#" }
@@ -94,7 +112,6 @@ fun DialPad(start: String = "", onKey: ((Char) -> Unit)? = null) {
     var contactsAllowed by remember { mutableStateOf(c.checkSelfPermission(READ_CONTACTS) == 0) }
     var matches by remember { mutableStateOf(emptyList<DialContactMatch>()) }
     var selectedAccount by remember { mutableStateOf<PhoneAccountHandle?>(null) }
-    var showSims by remember { mutableStateOf(false) }
     val telecom = remember { c.getSystemService(TelecomManager::class.java) }
     val accounts = remember { runCatching { telecom.callCapablePhoneAccounts }.getOrDefault(emptyList()) }
     val askContacts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { contactsAllowed = it }
@@ -126,64 +143,73 @@ fun DialPad(start: String = "", onKey: ((Char) -> Unit)? = null) {
         } else emptyList()
     }
 
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(number.ifBlank { "Enter a number" }, fontSize = 30.sp, color = Color.White,
-            modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
-        if (matches.isNotEmpty()) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                matches.forEach { match ->
-                    Row(Modifier.fillMaxWidth().clickable { number = match.number; matches = emptyList() }
-                        .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(34.dp).background(Color(0xFF263A58), CircleShape), Alignment.Center) {
-                            Text(match.name.take(1).uppercase(), color = Color.White)
-                        }
-                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                            Text(match.name, color = Color.White)
-                            Text(match.number, color = Color(0xFF9BAAC0), fontSize = 12.sp)
-                        }
-                        Text("Use", color = Color(0xFF3B8CFF), fontSize = 12.sp)
+    val letters = mapOf('2' to "ABC", '3' to "DEF", '4' to "GHI", '5' to "JKL", '6' to "MNO",
+        '7' to "PQRS", '8' to "TUV", '9' to "WXYZ", '0' to "+")
+    val inCall = onKey != null
+    val keypad: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            "123456789*0#".chunked(3).forEach { line ->
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) { line.forEach { key ->
+                    Column(Modifier.weight(1f).height(if (inCall) 46.dp else 58.dp)
+                        .background(Color(0xFF05070B), RoundedCornerShape(14.dp)).combinedClickable(
+                            onClick = { number += key; onKey?.invoke(key); problem = "" },
+                            onLongClick = { if (key == '0') number += "+" }),
+                        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("$key", color = Color.White, fontSize = 22.sp)
+                        if (!inCall) Text(letters[key] ?: " ", color = Color(0xFF9BAAC0), fontSize = 9.sp)
+                    }
+                } }
+            }
+        }
+    }
+    if (inCall) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (number.isNotEmpty()) Text(number, color = Color.White, fontSize = 20.sp, maxLines = 1)
+            keypad()
+        }
+    } else Column(Modifier.fillMaxSize()) {
+        // suggestions take only the space above the keys and scroll inside it
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+            matches.forEach { match ->
+                Row(Modifier.fillMaxWidth().clickable { number = match.number; matches = emptyList() }
+                    .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(34.dp).background(Color(0xFF263A58), CircleShape), Alignment.Center) {
+                        Text(match.name.take(1).uppercase(), color = Color.White)
+                    }
+                    Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                        Text(match.name, color = Color.White)
+                        Text(match.number, color = Color(0xFF9BAAC0), fontSize = 12.sp)
                     }
                 }
             }
-        } else if (number.filter { it.isDigit() }.length >= 2 && !contactsAllowed) {
-            TextButton(onClick = { askContacts.launch(READ_CONTACTS) }) { Text("Allow contacts to find matching numbers") }
+            if (matches.isEmpty() && number.filter { it.isDigit() }.length >= 2 && !contactsAllowed)
+                TextButton(onClick = { askContacts.launch(READ_CONTACTS) }) { Text("Allow contacts to find matching numbers") }
         }
-        "123456789*0#".chunked(3).forEach { line ->
-            Row { line.forEach { key ->
-                Box(Modifier.padding(5.dp).size(76.dp, 54.dp)
-                    .background(Color(0xFF17181C), CircleShape).combinedClickable(
-                        onClick = { number += key; onKey?.invoke(key); problem = "" },
-                        onLongClick = { if (key == '0') number += "+" }), Alignment.Center) {
-                    Text("$key", color = Color.White, fontSize = 24.sp)
-                }
-            } }
-        }
-        if (onKey == null) {
-            if (accounts.size > 1) {
-                TextButton(onClick = { showSims = true }) {
-                    Icon(Icons.Default.SimCard, null, tint = Color(0xFF3B8CFF))
-                    Spacer(Modifier.width(6.dp))
-                    Text(selectedAccount?.let { telecom.getPhoneAccount(it)?.label?.toString() } ?: "Choose SIM",
-                        color = Color(0xFF3B8CFF))
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                TextButton(onClick = { if (number.isNotBlank()) addContact(c, number) }, enabled = number.isNotBlank()) { Text("Add contact") }
-                Button(onClick = { askCall.launch(CALL_PHONE) }, enabled = number.isNotBlank()) {
-                    Icon(Icons.Default.Call, null); Spacer(Modifier.width(6.dp)); Text("Call")
-                }
+        Column(Modifier.fillMaxWidth().background(Color(0xFF1B1E24), RoundedCornerShape(18.dp)).padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { addContact(c, number) }, enabled = number.isNotBlank()) { Text("Add") }
+                Text(number, Modifier.weight(1f), color = Color.White, fontSize = 28.sp, maxLines = 1,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 Text("⌫", Modifier.combinedClickable(onClick = { number = number.dropLast(1) },
-                    onLongClick = { number = "" }).padding(20.dp), color = Color.White, fontSize = 24.sp)
+                    onLongClick = { number = "" }).padding(12.dp), color = Color.White, fontSize = 24.sp)
+            }
+            keypad()
+            if (problem.isNotBlank()) Text(problem, color = Color(0xFFFF8A80), modifier = Modifier.padding(4.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                val sims = if (accounts.size > 1) accounts else listOf(null)
+                sims.forEachIndexed { index, account ->
+                    val name = account?.let { telecom.getPhoneAccount(it)?.label?.toString() }
+                    Button(onClick = { selectedAccount = account; askCall.launch(CALL_PHONE) }, enabled = number.isNotBlank(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF178A47), contentColor = Color.White),
+                        modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.Call, null); Spacer(Modifier.width(6.dp))
+                        Text(if (account == null) "Call" else "${index + 1} ${name ?: "SIM"}", maxLines = 1)
+                    }
+                }
             }
         }
-        if (problem.isNotBlank()) Text(problem, color = Color(0xFFFF8A80), modifier = Modifier.padding(8.dp))
     }
-    if (showSims) AlertDialog(onDismissRequest = { showSims = false }, title = { Text("Choose SIM") },
-        text = { Column { accounts.forEach { account ->
-            TextButton(onClick = { selectedAccount = account; showSims = false }, modifier = Modifier.fillMaxWidth()) {
-                Text(telecom.getPhoneAccount(account)?.label?.toString() ?: "SIM")
-            }
-        } } }, confirmButton = { TextButton(onClick = { showSims = false }) { Text("Close") } })
 }
 
 @Composable
@@ -201,6 +227,7 @@ private fun CallAvatar(row: CallRow, size: Dp = 50.dp) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CallsScreen(modifier: Modifier, showSearch: Boolean = true, externalQuery: String = "", showDialPadButton: Boolean = true) {
     val c = LocalContext.current
@@ -216,6 +243,8 @@ fun CallsScreen(modifier: Modifier, showSearch: Boolean = true, externalQuery: S
     val accounts = remember { runCatching { telecom.callCapablePhoneAccounts }.getOrDefault(emptyList()) }
     var selectedAccount by remember { mutableStateOf<PhoneAccountHandle?>(null) }
     var chooseSim by remember { mutableStateOf(false) }
+    var card by remember { mutableStateOf<Person?>(null) }
+    val editor = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { card = null }
     val spamPrefs = remember { c.getSharedPreferences("local_call_labels", Context.MODE_PRIVATE) }
     val spamNumbers = remember { mutableStateListOf<String>().apply {
         addAll(spamPrefs.getStringSet("spam_numbers", emptySet()).orEmpty())
@@ -241,7 +270,7 @@ fun CallsScreen(modifier: Modifier, showSearch: Boolean = true, externalQuery: S
             "Not spam" -> row.number !in spamNumbers
             else -> true
         }
-        typeMatch && (row.number.contains(query, true) || row.name?.contains(query, true) == true)
+        typeMatch && (selectedAccount == null || row.account == selectedAccount?.id) && (row.number.contains(query, true) || row.name?.contains(query, true) == true)
     }
     Surface(modifier.fillMaxSize(), color = Color.Black, contentColor = Color.White) {
         Column(Modifier.fillMaxSize()) {
@@ -267,17 +296,20 @@ fun CallsScreen(modifier: Modifier, showSearch: Boolean = true, externalQuery: S
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (accounts.isNotEmpty()) {
-                    FilterChip(
-                        selected = false,
-                        onClick = { if (accounts.size > 1) chooseSim = true },
-                        label = { Text(selectedAccount?.let { telecom.getPhoneAccount(it)?.label?.toString() } ?: "SIM 1") },
+                if (accounts.size > 1) Box {
+                    val current = accounts.indexOf(selectedAccount)
+                    FilterChip(selected = current >= 0, onClick = { chooseSim = true },
+                        label = { Text(if (current < 0) "All SIMs" else "SIM ${current + 1}") },
                         leadingIcon = { Icon(Icons.Default.SimCard, null, modifier = Modifier.size(16.dp)) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = Color(0xFF102A4E), labelColor = Color(0xFF9CC8FF),
-                            iconColor = Color(0xFF9CC8FF)
-                        )
-                    )
+                        colors = FilterChipDefaults.filterChipColors(containerColor = Color(0xFF102A4E), labelColor = Color(0xFF9CC8FF),
+                            iconColor = Color(0xFF9CC8FF), selectedContainerColor = Color(0xFF163B70), selectedLabelColor = Color.White))
+                    androidx.compose.material3.DropdownMenu(chooseSim, { chooseSim = false }) {
+                        (listOf<PhoneAccountHandle?>(null) + accounts).forEachIndexed { index, account ->
+                            val text = if (account == null) "All SIMs" else "SIM $index - " + (telecom.getPhoneAccount(account)?.label?.toString() ?: "")
+                            androidx.compose.material3.DropdownMenuItem({ Text(if (account == selectedAccount) "$text  ✓" else text) },
+                                { selectedAccount = account; chooseSim = false })
+                        }
+                    }
                 }
                 filters.forEach { item ->
                     FilterChip(
@@ -321,7 +353,8 @@ fun CallsScreen(modifier: Modifier, showSearch: Boolean = true, externalQuery: S
                             else -> "Incoming" to Color(0xFF20966B)
                         }
                         Column {
-                            Row(Modifier.fillMaxWidth().clickable { open = if (open == row.id) null else row.id }
+                            Row(Modifier.fillMaxWidth().combinedClickable(onClick = { card = personFor(c, row.number) },
+                                onLongClick = { open = if (open == row.id) null else row.id })
                                 .padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                                 CallAvatar(row)
                                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -371,13 +404,10 @@ fun CallsScreen(modifier: Modifier, showSearch: Boolean = true, externalQuery: S
             }
         }
     }
-    if (chooseSim) {
-        AlertDialog(onDismissRequest = { chooseSim = false }, title = { Text("Choose SIM") },
-            text = { Column { accounts.forEach { account ->
-                TextButton(onClick = { selectedAccount = account; chooseSim = false }, modifier = Modifier.fillMaxWidth()) {
-                    Text(telecom.getPhoneAccount(account)?.label?.toString() ?: "SIM")
-                }
-            } } }, confirmButton = { TextButton(onClick = { chooseSim = false }) { Text("Close") } })
+    card?.let { person ->
+        androidx.compose.ui.window.Dialog({ card = null }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+            ContactInfo(person, { card = null }, { card = null }, { runCatching { editor.launch(it) } })
+        }
     }
     doomed?.let { row ->
         AlertDialog(onDismissRequest = { doomed = null }, title = { Text("Delete this call from history?") },

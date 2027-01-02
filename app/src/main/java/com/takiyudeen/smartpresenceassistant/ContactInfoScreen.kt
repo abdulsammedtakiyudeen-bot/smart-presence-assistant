@@ -72,8 +72,12 @@ fun ContactInfo(p: Person, close: () -> Unit, changed: () -> Unit, edit: (Intent
             out.distinct()
         }.getOrDefault(emptyList()) }
     }
-    val history = remember(p) { if (c.checkSelfPermission(READ_CALL_LOG) == 0)
-        loadCalls(c).filter { r -> p.numbers.any { tail(it) == tail(r.number) } } else emptyList() }
+    val history by produceState(emptyList<CallRow>(), p) {
+        value = withContext(Dispatchers.IO) { if (c.checkSelfPermission(READ_CALL_LOG) == 0)
+            loadCalls(c).filter { r -> p.numbers.any { tail(it) == tail(r.number) } } else emptyList() }
+    }
+    val sims = remember { runCatching { c.getSystemService(android.telecom.TelecomManager::class.java).callCapablePhoneAccounts.map { it.id } }.getOrDefault(emptyList()) }
+    fun copy(text: String) { (c.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Contact", text)); message = "Copied." }
     val email = rows.firstOrNull { "email" in it.first }?.second
 
     fun call() { if (number != null) { target = number; askCall.launch(CALL_PHONE) } else message = "No phone number saved." }
@@ -114,14 +118,16 @@ fun ContactInfo(p: Person, close: () -> Unit, changed: () -> Unit, edit: (Intent
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(close) { Icon(Icons.Default.ArrowBack, "Back") }
                     Spacer(Modifier.weight(1f))
-                    IconButton({ star() }) { Icon(if (p.starred) Icons.Default.Star else Icons.Default.StarBorder, "Favourite") }
+                    if (p.id >= 0) IconButton({ star() }) { Icon(if (p.starred) Icons.Default.Star else Icons.Default.StarBorder, "Favourite") }
                     Box {
                         IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, "More") }
                         DropdownMenu(menu, { menu = false }) {
                             DropdownMenuItem({ Text("Share contact") }, { menu = false
                                 start(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
                                     .putExtra(Intent.EXTRA_TEXT, p.name + "\n" + p.numbers.joinToString()), "Share contact"), "Could not share.") })
-                            DropdownMenuItem({ Text("Delete contact") }, { menu = false; delete() })
+                            DropdownMenuItem({ Text("Copy name") }, { menu = false; copy(p.name) })
+                            DropdownMenuItem({ Text("Copy number") }, { menu = false; number?.let { copy(it) } })
+                            if (p.id >= 0) DropdownMenuItem({ Text("Delete contact") }, { menu = false; delete() })
                         }
                     }
                 }
@@ -150,8 +156,10 @@ fun ContactInfo(p: Person, close: () -> Unit, changed: () -> Unit, edit: (Intent
                     Action(Icons.Default.Chat, "Message", Color(0xFF17246A)) {
                         if (number != null) start(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)), "No messaging app found.") }
                     Action(Icons.Default.Forum, "WhatsApp", Color(0xFF12924A)) { whatsapp() }
-                    Action(Icons.Default.Edit, "Edit", Color(0xFF17246A)) {
-                        edit(Intent(Intent.ACTION_EDIT).setDataAndType(Contacts.getLookupUri(p.id, p.key), Contacts.CONTENT_ITEM_TYPE)) }
+                    Action(Icons.Default.Edit, if (p.id >= 0) "Edit" else "Save", Color(0xFF17246A)) {
+                        edit(if (p.id >= 0) Intent(Intent.ACTION_EDIT).setDataAndType(Contacts.getLookupUri(p.id, p.key), Contacts.CONTENT_ITEM_TYPE)
+                        else Intent(android.provider.ContactsContract.Intents.Insert.ACTION).setType(Contacts.CONTENT_TYPE)
+                            .putExtra(android.provider.ContactsContract.Intents.Insert.PHONE, number)) }
                     Action(Icons.Default.Block, if (blocked) "Unblock" else "Block", Color(0xFF17246A)) { block() }
                 }
                 if (message.isNotBlank()) Text(message, color = Soft)
@@ -178,16 +186,26 @@ fun ContactInfo(p: Person, close: () -> Unit, changed: () -> Unit, edit: (Intent
                         }
                     }
                 }
-                Column(Modifier.card().clickable { more = !more }.padding(16.dp), Arrangement.spacedBy(8.dp)) {
-                    Heading(Icons.Default.Star, if (more) "More Info ⌃" else "More Info ⌄")
-                    if (more) {
-                        rows.filter { "organization" in it.first || "note" in it.first }.forEach { Text(it.second, color = Soft) }
-                        if (history.isEmpty()) Text("No recent calls.", color = Soft)
-                        history.take(10).forEach { r ->
-                            Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(r.date)) + " • " +
-                                android.text.format.DateUtils.formatElapsedTime(r.seconds), color = Soft, fontSize = 13.sp)
+                Column(Modifier.card().padding(16.dp), Arrangement.spacedBy(10.dp)) {
+                    Heading(Icons.Default.History, "Call History")
+                    if (history.isEmpty()) Text("No calls with this number yet.", color = Soft)
+                    history.take(if (more) 100 else 3).forEach { r ->
+                        val kind = when (r.type) { 2 -> "↗ Outgoing"; 3 -> "↙ Missed"; 5, 6 -> "✕ Rejected"; else -> "↙ Incoming" }
+                        val sim = sims.indexOf(r.account).let { if (it < 0) "" else " • SIM ${it + 1}" }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(java.text.SimpleDateFormat("d MMM yyyy • h:mm a", java.util.Locale.getDefault()).format(java.util.Date(r.date)))
+                                Text("$kind$sim • ${r.number}", color = if (r.type == 3) Color(0xFFFF6B6B) else Soft, fontSize = 12.sp)
+                            }
+                            if (r.seconds > 0) Text("${r.seconds}s", color = Soft, fontSize = 12.sp)
                         }
                     }
+                    if (history.size > 3) TextButton({ more = !more }) { Text(if (more) "Show less" else "View all") }
+                }
+                val extra = rows.filter { "organization" in it.first || "note" in it.first }
+                if (extra.isNotEmpty()) Column(Modifier.card().padding(16.dp), Arrangement.spacedBy(8.dp)) {
+                    Heading(Icons.Default.Info, "More Info")
+                    extra.forEach { Text(it.second, color = Soft) }
                 }
                 if (email != null) Column(Modifier.card().clickable {
                     if (showEmail) start(Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", email, null)), "No email app found.") else showEmail = true
