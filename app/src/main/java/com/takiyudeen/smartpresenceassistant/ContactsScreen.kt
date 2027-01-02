@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Report
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -77,6 +78,7 @@ fun CallsHub(modifier: Modifier) {
     var page by remember { mutableStateOf(0) }
     var search by remember { mutableStateOf("") }
     var showDialPad by remember { mutableStateOf(false) }
+    var showSpamReport by remember { mutableStateOf(false) }
     BackHandler(enabled = showDialPad) { showDialPad = false }
     BackHandler(enabled = page != 0 && !showDialPad) { page = 0 }
 
@@ -119,17 +121,18 @@ fun CallsHub(modifier: Modifier) {
                         )
                     )
                     Surface(
-                        onClick = { page = 1 },
+                        onClick = { showSpamReport = true },
                         modifier = Modifier.size(52.dp),
                         shape = RoundedCornerShape(16.dp),
                         color = Color(0xFF087FE8)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Person, contentDescription = "Open contacts", tint = Color.White, modifier = Modifier.size(25.dp))
+                            Icon(Icons.Default.Report, contentDescription = "Report spam", tint = Color.White, modifier = Modifier.size(25.dp))
                         }
                     }
                 }
             }
+            if (showSpamReport) SpamReportDialog(onDismiss = { showSpamReport = false })
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (page == 0) {
                     CallsScreen(
