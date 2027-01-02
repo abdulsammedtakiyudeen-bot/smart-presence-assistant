@@ -33,6 +33,33 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 
+
+// Display-only typography helpers. Contact data and search values remain unchanged.
+private val doubleStruckUpper = "𝔸𝔹ℂ𝔻𝔼𝔽𝔾ℍ𝕀𝕁𝕂𝕃𝕄ℕ𝕆ℙℚℝ𝕊𝕋𝕌𝕍𝕎𝕏𝕐ℤ"
+private val doubleStruckLower = "𝕒𝕓𝕔𝕕𝕖𝕗𝕘𝕙𝕚𝕛𝕜𝕝𝕞𝕟𝕠𝕡𝕢𝕣𝕤𝕥𝕦𝕧𝕨𝕩𝕪𝕫"
+private val boldItalicUpper = "𝑨𝑩𝑪𝑫𝑬𝑭𝑮𝑯𝑰𝑱𝑲𝑳𝑴𝑵𝑶𝑷𝑸𝑹𝑺𝑻𝑼𝑽𝑾𝑿𝒀𝒁"
+private val boldItalicLower = "𝒂𝒃𝒄𝒅𝒆𝒇𝒈𝒉𝒊𝒋𝒌𝒍𝒎𝒏𝒐𝒑𝒒𝒓𝒔𝒕𝒖𝒗𝒘𝒙𝒚𝒛"
+
+fun contactDisplayName(value: String): String = buildString {
+    value.forEach { ch ->
+        append(when (ch) {
+            in 'A'..'Z' -> doubleStruckUpper[ch - 'A']
+            in 'a'..'z' -> doubleStruckLower[ch - 'a']
+            else -> ch
+        })
+    }
+}
+
+fun callDirectionDisplay(value: String): String = buildString {
+    value.forEach { ch ->
+        append(when (ch) {
+            in 'A'..'Z' -> boldItalicUpper[ch - 'A']
+            in 'a'..'z' -> boldItalicLower[ch - 'a']
+            else -> ch
+        })
+    }
+}
+
 data class Person(val id: Long, val key: String, val name: String, val alt: String, val starred: Boolean, val photo: String?, val numbers: List<String>)
 
 private fun loadPeople(c: Context): List<Person> = runCatching {
@@ -71,98 +98,104 @@ fun CallsHub(modifier: Modifier) {
     var showDialPad by remember { mutableStateOf(false) }
     BackHandler(enabled = showDialPad) { showDialPad = false }
     BackHandler(enabled = page != 0 && !showDialPad) { page = 0 }
-    Column(modifier.fillMaxSize().background(Color.Black)) {
-        if (page == 0) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(9.dp)
-        ) {
-            OutlinedTextField(
-                value = search,
-                onValueChange = { search = it },
-                modifier = Modifier.weight(1f).height(58.dp),
-                singleLine = true,
-                placeholder = { Text("Search numbers, names", color = Color(0xFF9299A5), maxLines = 1) },
-                leadingIcon = { Icon(Icons.Default.Search, null, tint = Color(0xFFB9C3D1)) },
-                shape = RoundedCornerShape(17.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                    focusedContainerColor = Color(0xFF17191E), unfocusedContainerColor = Color(0xFF17191E),
-                    focusedBorderColor = Color(0xFF343A45), unfocusedBorderColor = Color(0xFF282D36),
-                    cursorColor = Color(0xFF2585FF)
-                )
-            )
-            Surface(
-                onClick = { page = 1; showDialPad = false },
-                modifier = Modifier.size(52.dp),
-                shape = RoundedCornerShape(16.dp),
-                color = Color(0xFF087FE8)
+
+    // Dial Pad is a separate full-screen destination. The homepage navigation is
+    // intentionally not composed while this destination is open.
+    if (showDialPad) {
+        Column(modifier.fillMaxSize().background(Color.Black)) {
+            Row(
+                Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Person, contentDescription = "Open contacts", tint = Color.White, modifier = Modifier.size(25.dp))
+                IconButton(onClick = { showDialPad = false }) {
+                    Icon(Icons.Default.History, contentDescription = "Back to calls", tint = Color.White)
                 }
+                Text("Dial Pad", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             }
+            DialPad()
         }
-        }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                showDialPad -> Column(
-                    Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    TextButton(onClick = { showDialPad = false }) {
-                        Text("Back to calls", color = Color(0xFF2585FF))
-                    }
-                    DialPad()
-                }
-                page == 0 -> CallsScreen(
-                    Modifier.fillMaxSize().padding(bottom = 88.dp),
-                    showSearch = false,
-                    externalQuery = search,
-                    showDialPadButton = false
-                )
-                else -> ContactsScreen(
-                    Modifier.fillMaxSize().padding(bottom = 8.dp),
-                    page == 2
-                )
-            }
-            if (page == 0 && !showDialPad) {
+    } else {
+        Column(modifier.fillMaxSize().background(Color.Black)) {
+            if (page == 0) {
                 Row(
-                    Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
+                    OutlinedTextField(
+                        value = search,
+                        onValueChange = { search = it },
+                        modifier = Modifier.weight(1f).height(58.dp),
+                        singleLine = true,
+                        placeholder = { Text("Search numbers, names", color = Color(0xFF9299A5), maxLines = 1) },
+                        leadingIcon = { Icon(Icons.Default.Search, null, tint = Color(0xFFB9C3D1)) },
+                        shape = RoundedCornerShape(17.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                            focusedContainerColor = Color(0xFF17191E), unfocusedContainerColor = Color(0xFF17191E),
+                            focusedBorderColor = Color(0xFF343A45), unfocusedBorderColor = Color(0xFF282D36),
+                            cursorColor = Color(0xFF2585FF)
+                        )
+                    )
                     Surface(
-                        color = Color(0xFF202228),
-                        shape = RoundedCornerShape(24.dp),
-                        shadowElevation = 8.dp
+                        onClick = { page = 1 },
+                        modifier = Modifier.size(52.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color(0xFF087FE8)
                     ) {
-                        Row(
-                            Modifier.padding(horizontal = 7.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            CallsShortcut(Icons.Default.History, "Recent", page == 0) { page = 0 }
-                            CallsShortcut(Icons.Default.Person, "Contacts", false) { page = 1 }
-                            CallsShortcut(Icons.Default.Favorite, "Favourites", false) { page = 2 }
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Person, contentDescription = "Open contacts", tint = Color.White, modifier = Modifier.size(25.dp))
                         }
                     }
-                    FloatingActionButton(
-                        onClick = { showDialPad = true },
-                        modifier = Modifier.size(58.dp),
-                        containerColor = Color(0xFF087BFA),
-                        contentColor = Color.White,
-                        shape = RoundedCornerShape(20.dp)
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (page == 0) {
+                    CallsScreen(
+                        Modifier.fillMaxSize().padding(bottom = 88.dp),
+                        showSearch = false,
+                        externalQuery = search,
+                        showDialPadButton = false
+                    )
+                } else {
+                    ContactsScreen(Modifier.fillMaxSize().padding(bottom = 8.dp), page == 2)
+                }
+                if (page == 0) {
+                    Row(
+                        Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(Icons.Default.Dialpad, contentDescription = "Open dial pad", modifier = Modifier.size(27.dp))
+                        Surface(
+                            color = Color(0xFF202228),
+                            shape = RoundedCornerShape(24.dp),
+                            shadowElevation = 8.dp
+                        ) {
+                            Row(
+                                Modifier.padding(horizontal = 7.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                CallsShortcut(Icons.Default.History, "Recent", true) { page = 0 }
+                                CallsShortcut(Icons.Default.Person, "Contacts", false) { page = 1 }
+                                CallsShortcut(Icons.Default.Favorite, "Favourites", false) { page = 2 }
+                            }
+                        }
+                        FloatingActionButton(
+                            onClick = { showDialPad = true },
+                            modifier = Modifier.size(58.dp),
+                            containerColor = Color(0xFF087BFA),
+                            contentColor = Color.White,
+                            shape = RoundedCornerShape(20.dp)
+                        ) {
+                            Icon(Icons.Default.Dialpad, contentDescription = "Open dial pad", modifier = Modifier.size(27.dp))
+                        }
                     }
                 }
             }
         }
     }
 }
-
 @Composable
 private fun CallsShortcut(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
     Column(
@@ -238,7 +271,7 @@ fun ContactsScreen(modifier: Modifier, favourites: Boolean, externalQuery: Strin
                     LazyColumn(Modifier.weight(1f), list) { items(entries) { e ->
                         if (e is Person) Row(Modifier.fillMaxWidth().clickable { chosen = e.id }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             ContactAvatar(e, 44)
-                            Column(Modifier.padding(start = 12.dp)) { Text(label(e)); Text(e.numbers.firstOrNull() ?: "", color = Color.Gray, fontSize = 12.sp) }
+                            Column(Modifier.padding(start = 12.dp)) { Text(contactDisplayName(label(e))); Text(e.numbers.firstOrNull() ?: "", color = Color.Gray, fontSize = 12.sp) }
                         } else Text(e.toString(), color = Color.Gray, fontSize = 20.sp)
                     } }
                     Column(Modifier.verticalScroll(rememberScrollState())) {
