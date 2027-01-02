@@ -251,7 +251,7 @@ fun EditProfileScreen(modifier: Modifier, onBack: () -> Unit) {
         loading = false
     }
 
-    fun fieldColors() = OutlinedTextFieldDefaults.colors(
+    val textFieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = ProfileMint,
         unfocusedBorderColor = ProfileMuted.copy(alpha = 0.35f),
         focusedLabelColor = ProfileMint,
@@ -319,10 +319,10 @@ fun EditProfileScreen(modifier: Modifier, onBack: () -> Unit) {
             }
         } else {
             ProfileSectionCard("Personal information") {
-                OutlinedTextField(firstName, { firstName = it }, label = { Text("First name (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors())
-                OutlinedTextField(displayName, { displayName = it }, label = { Text("Display name *") }, modifier = Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors())
-                OutlinedTextField(phone1, { phone1 = it }, label = { Text("Phone number 1 *") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), colors = fieldColors())
-                OutlinedTextField(phone2, { phone2 = it }, label = { Text("Phone number 2 (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), colors = fieldColors())
+                OutlinedTextField(firstName, { firstName = it }, label = { Text("First name (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, colors = textFieldColors)
+                OutlinedTextField(displayName, { displayName = it }, label = { Text("Display name *") }, modifier = Modifier.fillMaxWidth(), singleLine = true, colors = textFieldColors)
+                OutlinedTextField(phone1, { phone1 = it }, label = { Text("Phone number 1 *") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), colors = textFieldColors)
+                OutlinedTextField(phone2, { phone2 = it }, label = { Text("Phone number 2 (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), colors = textFieldColors)
             }
 
             ProfileSectionCard("Additional information") {
@@ -331,7 +331,7 @@ fun EditProfileScreen(modifier: Modifier, onBack: () -> Unit) {
                         value = gender, onValueChange = {}, readOnly = true,
                         label = { Text("Gender (optional)") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = genderExpanded) },
-                        modifier = Modifier.menuAnchor().fillMaxWidth(), colors = fieldColors()
+                        modifier = Modifier.menuAnchor().fillMaxWidth(), colors = textFieldColors
                     )
                     ExposedDropdownMenu(expanded = genderExpanded, onDismissRequest = { genderExpanded = false }) {
                         listOf("Female", "Male", "Prefer not to say").forEach { item ->
@@ -350,7 +350,7 @@ fun EditProfileScreen(modifier: Modifier, onBack: () -> Unit) {
                             DatePickerDialog(context, { _, y, m, d -> dob = "%04d-%02d-%02d".format(y, m + 1, d) }, parsed.year, parsed.monthValue - 1, parsed.dayOfMonth).show()
                         }) { Text("Choose", color = ProfileMint) }
                     },
-                    modifier = Modifier.fillMaxWidth(), colors = fieldColors()
+                    modifier = Modifier.fillMaxWidth(), colors = textFieldColors
                 )
 
                 ExposedDropdownMenuBox(expanded = countryExpanded, onExpandedChange = { countryExpanded = !countryExpanded }) {
@@ -361,7 +361,7 @@ fun EditProfileScreen(modifier: Modifier, onBack: () -> Unit) {
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = countryExpanded) },
                         modifier = Modifier.menuAnchor().fillMaxWidth(),
                         singleLine = true,
-                        colors = fieldColors()
+                        colors = textFieldColors
                     )
                     ExposedDropdownMenu(expanded = countryExpanded, onDismissRequest = { countryExpanded = false }) {
                         filteredCountries.forEach { item ->
@@ -370,8 +370,8 @@ fun EditProfileScreen(modifier: Modifier, onBack: () -> Unit) {
                     }
                 }
 
-                OutlinedTextField(city, { city = it }, label = { Text("City (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors())
-                OutlinedTextField(email, { email = it }, label = { Text("Email (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), colors = fieldColors())
+                OutlinedTextField(city, { city = it }, label = { Text("City (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, colors = textFieldColors)
+                OutlinedTextField(email, { email = it }, label = { Text("Email (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), colors = textFieldColors)
             }
 
             Surface(color = ProfilePanel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
