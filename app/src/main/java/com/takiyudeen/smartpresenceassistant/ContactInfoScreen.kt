@@ -134,7 +134,7 @@ fun ContactInfo(p: Person, close: () -> Unit, changed: () -> Unit, edit: (Intent
                 Box(Modifier.size(148.dp).border(5.dp, Brush.sweepGradient(listOf(Blue, Color(0xFF17E58B), Blue)), CircleShape).padding(10.dp)) {
                     ContactAvatar(p, 128)
                 }
-                Text(p.name, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                Text(contactDisplayName(p.name), fontSize = 30.sp, fontWeight = FontWeight.Bold)
                 Text(number ?: "No phone number", fontSize = 18.sp, color = Soft)
                 Box(Modifier.card().clickable { modes = true }.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
