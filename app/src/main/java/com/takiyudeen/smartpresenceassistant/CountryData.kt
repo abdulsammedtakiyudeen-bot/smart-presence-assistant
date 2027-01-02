@@ -49,3 +49,11 @@ fun formatInternationalNumber(phone: String, region: String): String {
     val country = supportedCountries().firstOrNull { it.region == region } ?: supportedCountries().first { it.region == "GH" }
     return "+${country.callingCode}" + raw.filter { it.isDigit() }.trimStart('0')
 }
+
+fun phoneNationalPart(phone: String, region: String): String {
+    val raw = phone.trim()
+    if (!raw.startsWith("+")) return raw
+    val country = supportedCountries().firstOrNull { it.region == region } ?: return raw
+    val digits = raw.drop(1).filter { it.isDigit() }
+    return digits.removePrefix(country.callingCode.toString())
+}
