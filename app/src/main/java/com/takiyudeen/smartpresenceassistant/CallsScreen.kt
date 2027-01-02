@@ -2,6 +2,7 @@ package com.takiyudeen.smartpresenceassistant
 
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ButtonDefaults
@@ -189,10 +190,37 @@ fun DialPad(start: String = "", onKey: ((Char) -> Unit)? = null) {
             horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = { addContact(c, number) }, enabled = number.isNotBlank()) { Text("Add") }
-                Text(number, Modifier.weight(1f), color = Color.White, fontSize = 28.sp, maxLines = 1,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                BasicTextField(
+                    value = number,
+                    onValueChange = { value -> number = value.filter { it.isDigit() || it in "+*#" } },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        color = Color.White,
+                        fontSize = 26.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    ),
+                    decorationBox = { innerTextField ->
+                        Box(contentAlignment = Alignment.Center) {
+                            if (number.isBlank()) Text("Enter or paste number", color = Color(0xFF8F9BAD), fontSize = 13.sp)
+                            innerTextField()
+                        }
+                    }
+                )
+                TextButton(onClick = {
+                    val clipboard = c.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    val copied = clipboard.primaryClip?.takeIf { it.itemCount > 0 }
+                        ?.getItemAt(0)?.coerceToText(c)?.toString().orEmpty()
+                    val pasted = copied.filter { it.isDigit() || it in "+*#" }
+                    if (pasted.isNotBlank()) {
+                        number = pasted
+                        problem = ""
+                    } else {
+                        problem = "No phone number found on the clipboard."
+                    }
+                }) { Text("Paste", fontSize = 11.sp) }
                 Text("⌫", Modifier.combinedClickable(onClick = { number = number.dropLast(1) },
-                    onLongClick = { number = "" }).padding(12.dp), color = Color.White, fontSize = 24.sp)
+                    onLongClick = { number = "" }).padding(8.dp), color = Color.White, fontSize = 24.sp)
             }
             keypad()
             if (problem.isNotBlank()) Text(problem, color = Color(0xFFFF8A80), modifier = Modifier.padding(4.dp))
