@@ -244,6 +244,12 @@ fun CallsScreen(modifier: Modifier, showSearch: Boolean = true, externalQuery: S
     var selectedAccount by remember { mutableStateOf<PhoneAccountHandle?>(null) }
     var chooseSim by remember { mutableStateOf(false) }
     var card by remember { mutableStateOf<Person?>(null) }
+    var reportTarget by remember { mutableStateOf<CallRow?>(null) }
+    var reportCategory by remember { mutableStateOf("spam") }
+    var reportDetails by remember { mutableStateOf("") }
+    var reportBusy by remember { mutableStateOf(false) }
+    var reportMessage by remember { mutableStateOf("") }
+    val reportScope = rememberCoroutineScope()
     val editor = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { card = null }
     val spamPrefs = remember { c.getSharedPreferences("local_call_labels", Context.MODE_PRIVATE) }
     val spamNumbers = remember { mutableStateListOf<String>().apply {
@@ -383,12 +389,13 @@ fun CallsScreen(modifier: Modifier, showSearch: Boolean = true, externalQuery: S
                                         Icon(Icons.Default.PersonAdd, null, modifier = Modifier.size(16.dp)); Text("Save")
                                     }
                                     TextButton(onClick = {
-                                        val n = row.number
-                                        if (n in spamNumbers) spamNumbers.remove(n) else spamNumbers.add(n)
-                                        spamPrefs.edit().putStringSet("spam_numbers", spamNumbers.toSet()).apply()
+                                        reportTarget = row
+                                        reportCategory = "spam"
+                                        reportDetails = ""
+                                        reportMessage = ""
                                     }) {
                                         Icon(Icons.Default.Report, null, modifier = Modifier.size(16.dp))
-                                        Text(if (row.number in spamNumbers) "Not spam" else "Mark spam")
+                                        Text("Report spam")
                                     }
                                     TextButton(onClick = { doomed = row }) {
                                         Icon(Icons.Default.DeleteOutline, null, modifier = Modifier.size(16.dp)); Text("Delete")
@@ -413,6 +420,51 @@ fun CallsScreen(modifier: Modifier, showSearch: Boolean = true, externalQuery: S
         androidx.compose.ui.window.Dialog({ card = null }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             ContactInfo(person, { card = null }, { card = null }, { runCatching { editor.launch(it) } })
         }
+    }
+    reportTarget?.let { row ->
+        AlertDialog(
+            onDismissRequest = { if (!reportBusy) reportTarget = null },
+            title = { Text("Report this number") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(row.number, color = Color(0xFF2878D0))
+                    Text("Reports are reviewed before a number is labelled as spam.")
+                    listOf("Spam" to "spam", "Telemarketing" to "telemarketing", "Suspected scam" to "scam_suspected", "Harassment" to "harassment", "Other" to "other").forEach { item ->
+                        Row(Modifier.fillMaxWidth().clickable { reportCategory = item.second }, verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = reportCategory == item.second, onClick = { reportCategory = item.second })
+                            Text(item.first)
+                        }
+                    }
+                    OutlinedTextField(reportDetails, { if (it.length <= 500) reportDetails = it },
+                        label = { Text("Additional details (optional)") }, minLines = 2, maxLines = 3)
+                    if (reportMessage.isNotBlank()) Text(reportMessage, color = Color(0xFFB3261E))
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !reportBusy, onClick = {
+                    val e164 = runCatching {
+                        val util = com.google.i18n.phonenumbers.PhoneNumberUtil.getInstance()
+                        val parsed = util.parse(row.number, "GH")
+                        if (!util.isValidNumber(parsed)) error("Invalid number")
+                        util.format(parsed, com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberFormat.E164)
+                    }.getOrNull()
+                    if (e164 == null) reportMessage = "Could not validate this number. Include its country code."
+                    else {
+                        reportBusy = true
+                        reportScope.launch {
+                            try {
+                                withContext(Dispatchers.IO) { AuthRepository.submitCallerSpamReport(e164, reportCategory, reportDetails) }
+                                reportTarget = null
+                            } catch (e: Exception) {
+                                reportMessage = if (e.message.orEmpty().contains("duplicate", true) || e.message.orEmpty().contains("unique", true))
+                                    "You have already reported this number." else e.message?.take(160) ?: "Could not submit the report."
+                            } finally { reportBusy = false }
+                        }
+                    }
+                }) { Text(if (reportBusy) "Submitting…" else "Submit report") }
+            },
+            dismissButton = { TextButton(enabled = !reportBusy, onClick = { reportTarget = null }) { Text("Cancel") } }
+        )
     }
     doomed?.let { row ->
         AlertDialog(onDismissRequest = { doomed = null }, title = { Text("Delete this call from history?") },
