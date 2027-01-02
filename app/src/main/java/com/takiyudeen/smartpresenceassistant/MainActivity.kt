@@ -598,6 +598,7 @@ private fun SettingsScreen(
                             }
                         }
                     }
+                    }
                     item { CardBox {
                         Text("Caller identification", color = Mint, fontWeight = FontWeight.Bold)
                         Text("Names and photos can be matched against contacts stored on your device when Contacts permission is granted. An external caller-ID or spam-identification database is not connected.", color = Muted, fontSize = 12.sp)
