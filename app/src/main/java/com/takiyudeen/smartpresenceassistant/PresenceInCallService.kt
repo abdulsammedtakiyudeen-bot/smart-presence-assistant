@@ -24,7 +24,10 @@ class PresenceInCallService : InCallService() {
 
     private val callback = object : Call.Callback() {
         override fun onStateChanged(c: Call, s: Int) {
-            if (c == call.value) state.value = s
+            if (c == call.value) {
+                state.value = s
+                showScreen(c)
+            }
             if (s == Call.STATE_ACTIVE && auto) {
                 auto = false
                 @Suppress("DEPRECATION") setAudioRoute(CallAudioState.ROUTE_SPEAKER)
@@ -140,13 +143,10 @@ class PresenceInCallService : InCallService() {
         }
     }
 
-    private fun showScreen() {
-        val number = call.value?.details?.handle?.schemeSpecificPart.orEmpty()
-        val caller = lookupIncomingCaller(number)
-        val callerName = caller.first
-        val callerPhoto = caller.second
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
+    private fun showScreen(c: Call = call.value ?: return) {
+        val number = c.details.handle?.schemeSpecificPart.orEmpty()
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
             NotificationChannel("calls", "Calls", NotificationManager.IMPORTANCE_HIGH)
                 .apply { setSound(null, null); lockscreenVisibility = Notification.VISIBILITY_PUBLIC }
         )
@@ -156,43 +156,63 @@ class PresenceInCallService : InCallService() {
             Intent(this, CallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val pickIntent = PendingIntent.getBroadcast(
-            this, 7101,
-            Intent(this, IncomingCallNotificationActionReceiver::class.java)
-                .setAction(IncomingCallNotificationActionReceiver.ACTION_PICK),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val rejectIntent = PendingIntent.getBroadcast(
-            this, 7102,
-            Intent(this, IncomingCallNotificationActionReceiver::class.java)
-                .setAction(IncomingCallNotificationActionReceiver.ACTION_REJECT),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+
+        val incoming = c.details.callDirection == Call.Details.DIRECTION_INCOMING
+        val caller = lookupIncomingCaller(number)
+        val callerName = caller.first
+        val callerPhoto = caller.second
 
         val builder = Notification.Builder(this, "calls")
-            .setSmallIcon(android.R.drawable.sym_call_incoming)
-            .setContentTitle(callerName)
-            .setContentText(if (number.isBlank()) "Incoming call" else "$number · Incoming call")
-            .setTicker("Incoming call from $callerName")
+            .setSmallIcon(
+                if (incoming) android.R.drawable.sym_call_incoming
+                else android.R.drawable.sym_action_call
+            )
             .setCategory(Notification.CATEGORY_CALL)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
             .setContentIntent(openCall)
-            .setFullScreenIntent(openCall, true)
-            .addAction(
-                Notification.Action.Builder(
-                    android.R.drawable.sym_action_call, "Pick", pickIntent
-                ).build()
+
+        if (incoming) {
+            val pickIntent = PendingIntent.getBroadcast(
+                this, 7101,
+                Intent(this, IncomingCallNotificationActionReceiver::class.java)
+                    .setAction(IncomingCallNotificationActionReceiver.ACTION_PICK),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            .addAction(
-                Notification.Action.Builder(
-                    android.R.drawable.sym_call_missed, "Reject", rejectIntent
-                ).build()
+            val rejectIntent = PendingIntent.getBroadcast(
+                this, 7102,
+                Intent(this, IncomingCallNotificationActionReceiver::class.java)
+                    .setAction(IncomingCallNotificationActionReceiver.ACTION_REJECT),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
+            builder
+                .setContentTitle(callerName)
+                .setContentText(if (number.isBlank()) "Incoming call" else "$number · Incoming call")
+                .setTicker("Incoming call from $callerName")
+                .setFullScreenIntent(openCall, true)
+                .addAction(
+                    Notification.Action.Builder(
+                        android.R.drawable.sym_action_call, "Pick", pickIntent
+                    ).build()
+                )
+                .addAction(
+                    Notification.Action.Builder(
+                        android.R.drawable.sym_call_missed, "Reject", rejectIntent
+                    ).build()
+                )
+        } else {
+            val displayName = callerName.takeIf { it != "Unknown caller" }
+            val title = displayName?.let { "Calling $it" } ?: "Calling"
+            builder
+                .setContentTitle(title)
+                .setContentText(number.ifBlank { "Outgoing call" })
+                .setTicker(if (number.isBlank()) "Calling" else "Calling $number")
+                .setFullScreenIntent(null, false)
+        }
 
         if (callerPhoto != null) builder.setLargeIcon(callerPhoto)
-        nm.notify(71, builder.build())
+        manager.notify(71, builder.build())
     }
 
     private fun lookupIncomingCaller(number: String): Pair<String, android.graphics.Bitmap?> {
