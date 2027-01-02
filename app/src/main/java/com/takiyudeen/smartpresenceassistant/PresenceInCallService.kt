@@ -59,7 +59,65 @@ class PresenceInCallService : InCallService() {
         handler.removeCallbacksAndMessages(null)
         player?.release(); player = null; tts?.shutdown(); tts = null; auto = false
         call.value = calls.firstOrNull(); state.value = call.value?.state ?: 0
+        if (cause?.code == DisconnectCause.MISSED &&
+            c.details.callDirection == Call.Details.DIRECTION_INCOMING
+        ) {
+            showMissedCall(c)
+        }
         if (calls.isEmpty()) getSystemService(NotificationManager::class.java).cancel(71)
+    }
+
+    private fun showMissedCall(missed: Call) {
+        val number = missed.details.handle?.schemeSpecificPart.orEmpty()
+        val (callerName, callerPhoto) = lookupIncomingCaller(number)
+        val time = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault())
+            .format(java.util.Date())
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel("missed_calls", "Missed calls", NotificationManager.IMPORTANCE_HIGH)
+                .apply { lockscreenVisibility = Notification.VISIBILITY_PRIVATE }
+        )
+
+        val messageIntent = PendingIntent.getBroadcast(
+            this, 7201,
+            Intent(this, IncomingCallNotificationActionReceiver::class.java)
+                .setAction(IncomingCallNotificationActionReceiver.ACTION_MESSAGE)
+                .putExtra(IncomingCallNotificationActionReceiver.EXTRA_NUMBER, number),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val callbackIntent = PendingIntent.getBroadcast(
+            this, 7202,
+            Intent(this, IncomingCallNotificationActionReceiver::class.java)
+                .setAction(IncomingCallNotificationActionReceiver.ACTION_CALLBACK)
+                .putExtra(IncomingCallNotificationActionReceiver.EXTRA_NUMBER, number),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val details = if (number.isBlank()) "Today, $time" else "$number · Today, $time"
+        val builder = Notification.Builder(this, "missed_calls")
+            .setSmallIcon(android.R.drawable.sym_call_missed)
+            .setContentTitle("$callerName · Missed call")
+            .setContentText(details)
+            .setStyle(
+                Notification.BigTextStyle()
+                    .setBigContentTitle("$callerName · Missed call")
+                    .bigText(details)
+            )
+            .setCategory(Notification.CATEGORY_MISSED_CALL)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+            .setOngoing(false)
+            .addAction(
+                Notification.Action.Builder(
+                    android.R.drawable.ic_menu_send, "Message", messageIntent
+                ).build()
+            )
+            .addAction(
+                Notification.Action.Builder(
+                    android.R.drawable.sym_action_call, "Call Back", callbackIntent
+                ).build()
+            )
+        if (callerPhoto != null) builder.setLargeIcon(callerPhoto)
+        manager.notify(72, builder.build())
     }
 
     private fun play(c: Call) {
