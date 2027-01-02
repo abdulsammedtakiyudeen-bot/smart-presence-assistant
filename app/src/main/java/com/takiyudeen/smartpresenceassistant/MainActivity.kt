@@ -85,7 +85,7 @@ private fun PresenceApp(initialTab: String = "Home", onSignOut: () -> Unit) {
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(1500); mode = CallAssistantStore.activeMode(context) }
     Scaffold(containerColor = Navy, bottomBar = {
         NavigationBar(containerColor = Color(0xFF17191E), tonalElevation = 0.dp) {
-            listOf("Calls" to Icons.Default.Call, "Messages" to Icons.Default.Email, "Caller Assistant" to Icons.Default.Security, "Premium" to Icons.Default.Star, "You" to Icons.Default.Person).forEach { (label, icon) ->
+            listOf("Calls" to Icons.Default.Call, "Messages" to Icons.Default.Email, "Caller Assistant" to Icons.Default.Security, "Premium" to Icons.Default.Star, "Profile" to Icons.Default.Person).forEach { (label, icon) ->
                 NavigationBarItem(selected = tab == label, onClick = { tab = label },
                     icon = { Icon(icon, contentDescription = label, modifier = Modifier.size(22.dp)) },
                     label = { Text(if (label == "Caller Assistant") "Assistant" else label, fontSize = 10.sp, maxLines = 1) },
@@ -102,14 +102,14 @@ private fun PresenceApp(initialTab: String = "Home", onSignOut: () -> Unit) {
             "Caller Assistant" -> CallsPage(Modifier.padding(pad), mode, setMode)
             "Calls" -> CallsHub(Modifier.padding(pad))
             "Messages" -> MessagesPage(Modifier.padding(pad))
-            "You" -> YouPage(Modifier.padding(pad)) { tab = it }
-            "Edit profile" -> ProfileEditor { tab = "You" }
+            "You" -> { tab = "Profile" }
+            "Edit profile" -> EditProfileScreen(Modifier.padding(pad)) { tab = "Profile" }
             "Tasks" -> SmartTaskManagerScreen(Modifier.padding(pad), isPremium = false, onOpenPremium = { tab = "Premium" }, onStartFocus = { task -> taskToFocus = task; tab = "Productivity" })
             "Schedule" -> ScheduleScreen(Modifier.padding(pad))
             "Activity" -> ActivityScreen(Modifier.padding(pad))
-            "Profile" -> ProfileScreen(Modifier.padding(pad), onOpenSettings = { tab = "Settings" }, onOpenPremium = { tab = "Premium" }, onSignOut = onSignOut)
+            "Profile" -> ProfileScreen(Modifier.padding(pad), onOpenSettings = { tab = "Settings" }, onOpenPremium = { tab = "Premium" }, onSignOut = onSignOut, onEditProfile = { tab = "Edit profile" })
             "Premium" -> PremiumMembershipScreen(Modifier.padding(pad), onBack = { tab = "Profile" })
-            else -> SettingsScreen(Modifier.padding(pad), onSignOut, onBack = { tab = "You" }, onOpenPremium = { tab = "Premium" }, onOpenProfile = { tab = "Edit profile" }, onOpenAssistant = { tab = "Caller Assistant" })
+            else -> SettingsScreen(Modifier.padding(pad), onSignOut, onBack = { tab = "Profile" }, onOpenPremium = { tab = "Premium" }, onOpenProfile = { tab = "Edit profile" }, onOpenAssistant = { tab = "Caller Assistant" })
         }
     }
 }
