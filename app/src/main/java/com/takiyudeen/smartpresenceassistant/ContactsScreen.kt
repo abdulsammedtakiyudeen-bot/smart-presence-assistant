@@ -269,3 +269,35 @@ fun ContactsScreen(modifier: Modifier, favourites: Boolean, externalQuery: Strin
     }
 }
 
+
+
+@Composable
+private fun SpamReportDialog(onDismiss: () -> Unit) {
+    var phone by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("spam") }
+    var details by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Report spam number") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedTextField(phone, { phone = it }, label = { Text("Phone number with country code") }, singleLine = true)
+            listOf("spam", "telemarketing", "scam_suspected", "harassment", "other").forEach { option ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = category == option, onClick = { category = option })
+                    Text(option.replace('_', ' ').replaceFirstChar { it.uppercase() })
+                }
+            }
+            OutlinedTextField(details, { if (it.length <= 500) details = it }, label = { Text("Details (optional)") })
+            if (result.isNotBlank()) Text(result)
+        } },
+        confirmButton = { TextButton(enabled = !busy && phone.isNotBlank(), onClick = {
+            busy = true
+            scope.launch {
+                runCatching { AuthRepository.submitCallerSpamReport(phone.trim(), category, details.trim()) }
+                    .onSuccess { result = "Report submitted for review."; busy = false }
+                    .onFailure { result = it.message ?: "Could not submit report."; busy = false }
+            }
+        }) { Text(if (busy) "Submitting…" else "Submit report") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } })
+}
