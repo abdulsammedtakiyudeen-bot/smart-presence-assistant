@@ -214,7 +214,7 @@ private fun InCall(call: Call) {
                             }
                         }
                         if (canHold) {
-                            CallAction("Add call", Icons.Default.AddCall, CallTile) {
+                            CallAction("Add call", Icons.Default.Add, CallTile) {
                                 runCatching {
                                     call.hold()
                                     context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", "", null)))
