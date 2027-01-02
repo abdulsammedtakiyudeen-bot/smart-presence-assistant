@@ -69,6 +69,12 @@ private fun InCall(call: Call) {
     var keypadOpen by remember { mutableStateOf(false) }
     var enteredDigits by remember { mutableStateOf("") }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var reportDialogOpen by remember { mutableStateOf(false) }
+    var reportCategory by remember { mutableStateOf("spam") }
+    var reportDetails by remember { mutableStateOf("") }
+    var reportBusy by remember { mutableStateOf(false) }
+    var reportMessage by remember { mutableStateOf("") }
+    val reportScope = rememberCoroutineScope()
     LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
 
     val number = call.details.handle?.schemeSpecificPart ?: ""
@@ -133,6 +139,36 @@ private fun InCall(call: Call) {
                 Text("$status  ·  $duration", color = Color(0xFF8EDBFF), fontSize = 13.sp,
                     modifier = Modifier.padding(top = 4.dp))
 
+                // Keep caller-protection visible on the active screen. Reports are reviewed;
+                // this app does not yet have a trusted global spam-verification feed.
+                Surface(
+                    color = Color(0x33232F59),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Shield, null, tint = Color(0xFFFF737D), modifier = Modifier.size(21.dp))
+                        Spacer(Modifier.width(9.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Spam protection", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Report a suspicious or unwanted caller", color = CallMuted, fontSize = 10.sp)
+                        }
+                        TextButton(onClick = {
+                            reportCategory = "spam"
+                            reportDetails = ""
+                            reportMessage = ""
+                            reportDialogOpen = true
+                        }) {
+                            Icon(Icons.Default.Report, null, tint = Color(0xFFFF737D), modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Report", color = Color(0xFFFFA0A6), fontSize = 11.sp)
+                        }
+                    }
+                }
+
                 // Animated visual waveform. This is decorative, not a live call-audio meter.
                 val pulse = rememberInfiniteTransition(label = "call_wave")
                 val phase by pulse.animateFloat(0f, 1f, infiniteRepeatable(tween(1300, easing = LinearEasing),
@@ -181,52 +217,66 @@ private fun InCall(call: Call) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         CallAction(if (muted) "Unmute" else "Mute",
                             if (muted) Icons.Default.Mic else Icons.Default.MicOff,
-                            if (muted) CallBlue else CallTile) { service?.setMuted(!muted) }
-                        CallAction("Keypad", Icons.Default.Dialpad, CallTile) {
+                            if (muted) CallBlue else CallTile, size = 46.dp, iconSize = 21.dp) {
+                            service?.setMuted(!muted)
+                        }
+                        CallAction("Keypad", Icons.Default.Dialpad, CallTile, size = 46.dp, iconSize = 21.dp) {
                             enteredDigits = ""
                             keypadOpen = true
                         }
-                        CallAction(if (route == CallAudioState.ROUTE_SPEAKER) "Speaker on" else "Speaker",
-                            Icons.Default.VolumeUp, if (route == CallAudioState.ROUTE_SPEAKER) CallBlue else CallTile) {
+                        CallAction(if (route == CallAudioState.ROUTE_SPEAKER) "Speaker" else "Speaker",
+                            Icons.Default.VolumeUp, if (route == CallAudioState.ROUTE_SPEAKER) CallBlue else CallTile,
+                            size = 46.dp, iconSize = 21.dp) {
                             service?.setAudioRoute(if (route == CallAudioState.ROUTE_SPEAKER)
                                 CallAudioState.ROUTE_WIRED_OR_EARPIECE else CallAudioState.ROUTE_SPEAKER)
                         }
-                        if (hasBluetooth) {
-                            CallAction("Bluetooth", Icons.Default.Bluetooth,
-                                if (route == CallAudioState.ROUTE_BLUETOOTH) CallBlue else CallTile) {
-                                service?.setAudioRoute(if (route == CallAudioState.ROUTE_BLUETOOTH)
-                                    CallAudioState.ROUTE_WIRED_OR_EARPIECE else CallAudioState.ROUTE_BLUETOOTH)
-                            }
-                        }
                     }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(12.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         if (canHold) {
                             CallAction(if (state == Call.STATE_HOLDING) "Resume" else "Hold",
                                 if (state == Call.STATE_HOLDING) Icons.Default.PlayArrow else Icons.Default.Pause,
-                                if (state == Call.STATE_HOLDING) CallBlue else CallTile) {
+                                if (state == Call.STATE_HOLDING) CallBlue else CallTile, size = 44.dp, iconSize = 20.dp) {
                                 if (state == Call.STATE_HOLDING) call.unhold() else call.hold()
                             }
-                        }
-                        CallAction("Message", Icons.Default.Message, CallTile) {
-                            runCatching {
-                                context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)))
-                            }
-                        }
-                        if (canHold) {
-                            CallAction("Add call", Icons.Default.Add, CallTile) {
+                            CallAction("Add call", Icons.Default.Add, CallTile, size = 44.dp, iconSize = 20.dp) {
                                 runCatching {
                                     call.hold()
                                     context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", "", null)))
                                 }
                             }
                         }
-                        CallAction("End call", Icons.Default.CallEnd, Color(0xFFE52335)) { call.disconnect() }
+                        CallAction("Message", Icons.Default.Message, CallTile, size = 44.dp, iconSize = 20.dp) {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)))
+                            }
+                        }
+                        if (hasBluetooth) {
+                            CallAction("Bluetooth", Icons.Default.Bluetooth,
+                                if (route == CallAudioState.ROUTE_BLUETOOTH) CallBlue else CallTile,
+                                size = 44.dp, iconSize = 20.dp) {
+                                service?.setAudioRoute(if (route == CallAudioState.ROUTE_BLUETOOTH)
+                                    CallAudioState.ROUTE_WIRED_OR_EARPIECE else CallAudioState.ROUTE_BLUETOOTH)
+                            }
+                        }
                     }
                     if (canHold) {
-                        Text("Add call opens your phone dialer; merging calls depends on your carrier and phone.",
+                        Text("Add call opens your phone dialer; call merging depends on your carrier and phone.",
                             color = Color(0xFF8296B9), fontSize = 9.sp,
-                            modifier = Modifier.padding(top = 7.dp))
+                            modifier = Modifier.padding(top = 5.dp))
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Surface(
+                        onClick = { call.disconnect() },
+                        color = Color(0xFFE52335),
+                        shape = RoundedCornerShape(28.dp),
+                        modifier = Modifier.size(width = 150.dp, height = 48.dp)
+                    ) {
+                        Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.CallEnd, "End call", tint = Color.White)
+                            Spacer(Modifier.width(8.dp))
+                            Text("End call", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -282,16 +332,80 @@ private fun InCall(call: Call) {
             }
         }
     }
+    if (reportDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { if (!reportBusy) reportDialogOpen = false },
+            title = { Text("Report this caller") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(number, color = CallMuted, fontSize = 12.sp)
+                    Text("Choose the reason. Reports are private and reviewed before a spam warning is confirmed.",
+                        fontSize = 12.sp)
+                    listOf(
+                        "Spam" to "spam",
+                        "Telemarketing" to "telemarketing",
+                        "Suspected scam" to "scam_suspected",
+                        "Harassment" to "harassment",
+                        "Other" to "other"
+                    ).forEach { (label, value) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = reportCategory == value, onClick = { reportCategory = value })
+                            Text(label, fontSize = 13.sp)
+                        }
+                    }
+                    OutlinedTextField(
+                        value = reportDetails,
+                        onValueChange = { if (it.length <= 500) reportDetails = it },
+                        label = { Text("Details (optional)") },
+                        singleLine = false,
+                        minLines = 2,
+                        maxLines = 3
+                    )
+                    if (reportMessage.isNotBlank()) Text(reportMessage, color = Color(0xFFFFA0A6), fontSize = 11.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !reportBusy, onClick = {
+                    val e164 = number.takeIf { it.matches(Regex("^\\+[1-9][0-9]{6,14}$")) }
+                    if (e164 == null) {
+                        reportMessage = "This number is not in international format, so it cannot be submitted safely."
+                    } else {
+                        reportBusy = true
+                        reportScope.launch {
+                            try {
+                                AuthRepository.submitCallerSpamReport(e164, reportCategory, reportDetails)
+                                reportMessage = "Report submitted for review."
+                            } catch (error: Exception) {
+                                reportMessage = error.message?.take(160) ?: "Could not submit report."
+                            } finally {
+                                reportBusy = false
+                            }
+                        }
+                    }
+                }) { Text(if (reportBusy) "Submitting…" else "Submit report") }
+            },
+            dismissButton = {
+                TextButton(enabled = !reportBusy, onClick = { reportDialogOpen = false }) { Text("Cancel") }
+            }
+        )
+    }
 }
 
 @Composable
-private fun CallAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, color: Color, onClick: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Surface(onClick = onClick, shape = CircleShape, color = color, modifier = Modifier.size(56.dp)) {
+private fun CallAction(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    color: Color,
+    size: androidx.compose.ui.unit.Dp = 56.dp,
+    iconSize: androidx.compose.ui.unit.Dp = 25.dp,
+    onClick: () -> Unit
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Surface(onClick = onClick, shape = CircleShape, color = color, modifier = Modifier.size(size)) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(25.dp))
+                Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(iconSize))
             }
         }
-        Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        Text(label, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
