@@ -63,120 +63,200 @@ private fun InCall(call: Call) {
     val service = PresenceInCallService.service
     val state = PresenceInCallService.state.value
     val audio = PresenceInCallService.audio.value
-    var keys by remember { mutableStateOf(false) }
+    var keypadOpen by remember { mutableStateOf(false) }
+    var enteredDigits by remember { mutableStateOf("") }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
+
     val number = call.details.handle?.schemeSpecificPart ?: ""
     val name = remember(number) { contactName(context, number) } ?: "Unknown caller"
     val photo = remember(number) { callerPhotoUri(context, number) }
     val connectedAt = call.details.connectTimeMillis
+    val duration = if (connectedAt > 0) android.text.format.DateUtils.formatElapsedTime(
+        ((now - connectedAt) / 1000).coerceAtLeast(0)
+    ) else "Connecting"
     val status = when (state) {
         Call.STATE_RINGING -> "Incoming call"
         Call.STATE_DIALING -> "Calling…"
         Call.STATE_CONNECTING -> "Connecting…"
         Call.STATE_HOLDING -> "On hold"
-        Call.STATE_ACTIVE -> if (connectedAt > 0) android.text.format.DateUtils.formatElapsedTime(((now - connectedAt) / 1000).coerceAtLeast(0)) else "Connected"
+        Call.STATE_ACTIVE -> duration
         else -> "Call"
     }
     val presence = CallAssistantStore.activeMode(context)
+    val route = audio?.route ?: CallAudioState.ROUTE_WIRED_OR_EARPIECE
+    val muted = audio?.isMuted == true
+    val background = Brush.verticalGradient(
+        listOf(Color(0xFF050B1C), Color(0xFF101B3D), Color(0xFF17133D), Color(0xFF050B1C))
+    )
+
     Column(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF07143D), Color(0xFF15104B), Color(0xFF07152F))))
-            .statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp),
+        Modifier.fillMaxSize().background(background).statusBarsPadding().navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { (context as? ComponentActivity)?.finish() }) { Icon(Icons.Default.ArrowBack, "Back", tint = Color.White) }
+            IconButton(onClick = { if (keypadOpen) keypadOpen = false else (context as? ComponentActivity)?.finish() }) {
+                Icon(if (keypadOpen) Icons.Default.Close else Icons.Default.ArrowBack,
+                    if (keypadOpen) "Close keypad" else "Back", tint = Color.White)
+            }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Smart Presence", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text("Caller", color = CallMuted, fontSize = 11.sp)
+                Text("SMART PRESENCE", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(if (keypadOpen) "In-call keypad" else "ACTIVE CALL", color = Color(0xFF8FA9D7), fontSize = 10.sp)
             }
-            IconButton(onClick = { keys = !keys }) { Icon(Icons.Default.MoreVert, "More", tint = Color.White) }
-        }
-        Spacer(Modifier.height(18.dp))
-        Box(contentAlignment = Alignment.Center) {
-            Surface(shape = CircleShape, color = Color(0xFF254B9B), modifier = Modifier.size(126.dp)) {}
-            if (photo != null) AsyncImage(model = photo, contentDescription = "Caller photo",
-                modifier = Modifier.size(108.dp).clip(CircleShape))
-            else Box(Modifier.size(108.dp).clip(CircleShape).background(Color(0xFF16446D)), contentAlignment = Alignment.Center) {
-                Text(name.take(1).uppercase(), color = Color(0xFFBFEAFF), fontSize = 46.sp, fontWeight = FontWeight.Bold)
+            IconButton(onClick = { keypadOpen = !keypadOpen }) {
+                Icon(Icons.Default.Dialpad, "Toggle keypad", tint = Color(0xFF72CFFF))
             }
         }
-        Spacer(Modifier.height(14.dp))
-        Text(name, color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        Text(number.ifBlank { "Private number" }, color = CallMuted, fontSize = 16.sp)
-        Spacer(Modifier.height(14.dp))
-        Surface(color = Color(0x442C4A91), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(9.dp).background(if (presence == "Available") Color(0xFF42D69A) else Color(0xFFFFC45C), CircleShape))
-                Spacer(Modifier.width(9.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Your presence · $presence", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                    Text(if (presence == "Available") "You're available for calls" else "Your selected mode is active",
-                        color = CallMuted, fontSize = 11.sp)
-                }
-                Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFF72D9F4))
-            }
-        }
-        Spacer(Modifier.height(18.dp))
-        Text(status, color = Color.White, fontSize = if (state == Call.STATE_ACTIVE) 25.sp else 18.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.weight(1f))
-        if (state == Call.STATE_SELECT_PHONE_ACCOUNT) {
-            Text("Choose SIM", color = Color.White, fontWeight = FontWeight.Bold)
-            val telecom = context.getSystemService(TelecomManager::class.java)
-            runCatching { telecom.callCapablePhoneAccounts }.getOrDefault(emptyList()).forEach { sim ->
-                OutlinedButton({ call.phoneAccountSelected(sim, false) }) {
-                    Text(telecom.getPhoneAccount(sim)?.label?.toString() ?: "SIM")
+
+        if (!keypadOpen) {
+            Spacer(Modifier.height(14.dp))
+            Box(contentAlignment = Alignment.Center) {
+                Surface(shape = CircleShape, color = Color(0xFF214B91),
+                    modifier = Modifier.size(126.dp)) {}
+                if (photo != null) AsyncImage(model = photo, contentDescription = "Caller photo",
+                    modifier = Modifier.size(108.dp).clip(CircleShape))
+                else Box(Modifier.size(108.dp).clip(CircleShape).background(Color(0xFF173B68)),
+                    contentAlignment = Alignment.Center) {
+                    Text(name.take(1).uppercase(), color = Color(0xFFBDEBFF),
+                        fontSize = 44.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            TextButton({ call.disconnect() }) { Text("Cancel") }
-        } else if (state == Call.STATE_RINGING) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                CallAction("Decline", Icons.Default.CallEnd, Color(0xFFE53935)) { call.reject(false, null) }
-                CallAction("Answer", Icons.Default.Call, Color(0xFF20B76B)) { call.answer(VideoProfile.STATE_AUDIO_ONLY) }
+            Spacer(Modifier.height(12.dp))
+            Text(name, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(number.ifBlank { "Private number" }, color = Color(0xFFB8C4D5), fontSize = 15.sp)
+            Spacer(Modifier.height(14.dp))
+
+            Surface(color = Color(0x442D5B9C), shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.VerifiedUser, null, tint = Color(0xFF62D5FF))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Smart Caller ID", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text(if (name == "Unknown caller") "No verified identity found" else "Matched with your contacts",
+                            color = Color(0xFFB8C4D5), fontSize = 11.sp)
+                    }
+                    Text(if (name == "Unknown caller") "UNKNOWN" else "CONTACT",
+                        color = Color(0xFF8EDBFF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Surface(color = Color(0x33232F59), shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFF9A8BFF))
+                    Spacer(Modifier.width(9.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Your presence · $presence", color = Color.White, fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold)
+                        Text("Call status: $status", color = Color(0xFFB8C4D5), fontSize = 11.sp)
+                    }
+                }
+            }
+            Spacer(Modifier.weight(1f))
+
+            if (state == Call.STATE_SELECT_PHONE_ACCOUNT) {
+                Text("Choose SIM", color = Color.White, fontWeight = FontWeight.Bold)
+                val telecom = context.getSystemService(TelecomManager::class.java)
+                runCatching { telecom.callCapablePhoneAccounts }.getOrDefault(emptyList()).forEach { sim ->
+                    OutlinedButton({ call.phoneAccountSelected(sim, false) }) {
+                        Text(telecom.getPhoneAccount(sim)?.label?.toString() ?: "SIM")
+                    }
+                }
+                TextButton({ call.disconnect() }) { Text("Cancel") }
+            } else if (state == Call.STATE_RINGING) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    CallAction("Decline", Icons.Default.CallEnd, Color(0xFFE53945)) { call.reject(false, null) }
+                    CallAction("Answer", Icons.Default.Call, Color(0xFF168BFF)) { call.answer(VideoProfile.STATE_AUDIO_ONLY) }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    CallAction(if (muted) "Unmute" else "Mute",
+                        if (muted) Icons.Default.Mic else Icons.Default.MicOff,
+                        if (muted) CallBlue else CallTile) { service?.setMuted(!muted) }
+                    CallAction("Keypad", Icons.Default.Dialpad, CallTile) {
+                        enteredDigits = ""
+                        keypadOpen = true
+                    }
+                    CallAction("Speaker", Icons.Default.VolumeUp,
+                        if (route == CallAudioState.ROUTE_SPEAKER) CallBlue else CallTile) {
+                        service?.setAudioRoute(if (route == CallAudioState.ROUTE_SPEAKER)
+                            CallAudioState.ROUTE_WIRED_OR_EARPIECE else CallAudioState.ROUTE_SPEAKER)
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    CallAction("Add call", Icons.Default.PersonAdd, CallTile) {
+                        if (call.details.can(Call.Details.CAPABILITY_HOLD)) call.hold()
+                        runCatching { context.startActivity(Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
+                    CallAction("End call", Icons.Default.CallEnd, Color(0xFFE52335)) { call.disconnect() }
+                    if (((audio?.supportedRouteMask ?: 0) and CallAudioState.ROUTE_BLUETOOTH) != 0) {
+                        CallAction("Bluetooth", Icons.Default.Bluetooth,
+                            if (route == CallAudioState.ROUTE_BLUETOOTH) CallBlue else CallTile) {
+                            service?.setAudioRoute(if (route == CallAudioState.ROUTE_BLUETOOTH)
+                                CallAudioState.ROUTE_WIRED_OR_EARPIECE else CallAudioState.ROUTE_BLUETOOTH)
+                        }
+                    } else Spacer(Modifier.size(76.dp))
+                }
+                if (call.details.can(Call.Details.CAPABILITY_HOLD)) {
+                    TextButton(onClick = { if (state == Call.STATE_HOLDING) call.unhold() else call.hold() }) {
+                        Text(if (state == Call.STATE_HOLDING) "Resume call" else "Hold call",
+                            color = Color(0xFFB8C4D5))
+                    }
+                }
             }
         } else {
-            val muted = audio?.isMuted == true
-            val route = audio?.route ?: CallAudioState.ROUTE_WIRED_OR_EARPIECE
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                CallAction(if (muted) "Unmute" else "Mute", if (muted) Icons.Default.Mic else Icons.Default.MicOff,
-                    if (muted) CallBlue else CallTile) { service?.setMuted(!muted) }
-                CallAction("Keypad", Icons.Default.Dialpad, if (keys) CallBlue else CallTile) { keys = !keys }
-                CallAction("Speaker", Icons.Default.VolumeUp,
-                    if (route == CallAudioState.ROUTE_SPEAKER) CallBlue else CallTile) {
-                    service?.setAudioRoute(if (route == CallAudioState.ROUTE_SPEAKER) CallAudioState.ROUTE_WIRED_OR_EARPIECE else CallAudioState.ROUTE_SPEAKER)
+            Spacer(Modifier.height(16.dp))
+            Text("Enter numbers", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("Digits are sent to the active call as DTMF tones", color = Color(0xFFB8C4D5), fontSize = 12.sp)
+            Spacer(Modifier.height(18.dp))
+            Surface(color = Color(0xFF101C3B), shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(enteredDigits.ifBlank { " " }, Modifier.weight(1f), color = Color.White,
+                        fontSize = 25.sp, maxLines = 1)
+                    IconButton(onClick = { enteredDigits = enteredDigits.dropLast(1) }) {
+                        Icon(Icons.Default.Backspace, "Delete last digit", tint = Color(0xFF9BCFFF))
+                    }
                 }
             }
             Spacer(Modifier.height(18.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                CallAction("Add call", Icons.Default.PersonAdd, CallTile) {
-                    if (call.details.can(Call.Details.CAPABILITY_HOLD)) call.hold()
-                    runCatching { context.startActivity(Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                }
-                CallAction("End", Icons.Default.CallEnd, Color(0xFFE52335)) { call.disconnect() }
-                if (((audio?.supportedRouteMask ?: 0) and CallAudioState.ROUTE_BLUETOOTH) != 0) {
-                    CallAction("Bluetooth", Icons.Default.Bluetooth,
-                        if (route == CallAudioState.ROUTE_BLUETOOTH) CallBlue else CallTile) {
-                        service?.setAudioRoute(if (route == CallAudioState.ROUTE_BLUETOOTH) CallAudioState.ROUTE_WIRED_OR_EARPIECE else CallAudioState.ROUTE_BLUETOOTH)
-                    }
-                } else Spacer(Modifier.size(76.dp))
-            }
-            if (call.details.can(Call.Details.CAPABILITY_HOLD)) {
-                TextButton(onClick = { if (state == Call.STATE_HOLDING) call.unhold() else call.hold() }) {
-                    Text(if (state == Call.STATE_HOLDING) "Resume call" else "Hold call", color = CallMuted)
-                }
-            }
-            if (keys) {
-                Surface(color = Color(0xFF111B39), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(8.dp)) {
-                        DialPad(onKey = { key ->
-                            call.playDtmfTone(key)
-                            Handler(Looper.getMainLooper()).postDelayed({ call.stopDtmfTone() }, 150)
-                        })
+            val keypadRows = listOf("123", "456", "789", "*0#")
+            keypadRows.forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { digit ->
+                        Surface(
+                            onClick = {
+                                enteredDigits += digit
+                                call.playDtmfTone(digit)
+                                Handler(Looper.getMainLooper()).postDelayed({ call.stopDtmfTone() }, 150)
+                            },
+                            color = Color(0xFF172A50), shape = CircleShape,
+                            modifier = Modifier.weight(1f).aspectRatio(1f).padding(3.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(digit.toString(), color = Color.White, fontSize = 25.sp,
+                                    fontWeight = FontWeight.Medium)
+                            }
+                        }
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            Button(onClick = { keypadOpen = false }, modifier = Modifier.fillMaxWidth().height(52.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF168BFF)),
+                shape = RoundedCornerShape(16.dp)) {
+                Icon(Icons.Default.KeyboardHide, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Cancel / Hide Keypad", fontWeight = FontWeight.Bold)
             }
         }
-        Spacer(Modifier.height(12.dp))
     }
 }
 
