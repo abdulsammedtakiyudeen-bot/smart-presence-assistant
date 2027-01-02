@@ -177,7 +177,7 @@ fun DialPad(start: String = "", onKey: ((Char) -> Unit)? = null) {
                         Text(match.name.take(1).uppercase(), color = Color.White)
                     }
                     Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                        Text(match.name, color = Color.White)
+                        Text(contactDisplayName(match.name), color = Color.White)
                         Text(match.number, color = Color(0xFF9BAAC0), fontSize = 12.sp)
                     }
                 }
