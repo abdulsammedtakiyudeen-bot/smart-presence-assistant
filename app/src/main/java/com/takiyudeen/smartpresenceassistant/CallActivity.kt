@@ -8,6 +8,7 @@ import android.telecom.*
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -80,7 +81,7 @@ private fun InCall(call: Call) {
         Call.STATE_DIALING -> "Calling…"
         Call.STATE_CONNECTING -> "Connecting…"
         Call.STATE_HOLDING -> "On hold"
-        Call.STATE_ACTIVE -> duration
+        Call.STATE_ACTIVE -> "Active call"
         else -> "Call"
     }
     val presence = CallAssistantStore.activeMode(context)
@@ -92,7 +93,7 @@ private fun InCall(call: Call) {
 
     Column(
         Modifier.fillMaxSize().background(background).statusBarsPadding().navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -102,57 +103,70 @@ private fun InCall(call: Call) {
             }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("SMART PRESENCE", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Text(if (keypadOpen) "In-call keypad" else "ACTIVE CALL", color = Color(0xFF8FA9D7), fontSize = 10.sp)
+                Text(if (keypadOpen) "IN-CALL KEYPAD" else "ACTIVE CALL", color = Color(0xFF8FA9D7), fontSize = 10.sp)
             }
-            IconButton(onClick = { keypadOpen = !keypadOpen }) {
-                Icon(Icons.Default.Dialpad, "Toggle keypad", tint = Color(0xFF72CFFF))
-            }
+            Spacer(Modifier.size(48.dp))
         }
 
         if (!keypadOpen) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
             Box(contentAlignment = Alignment.Center) {
-                Surface(shape = CircleShape, color = Color(0xFF214B91),
-                    modifier = Modifier.size(126.dp)) {}
+                Surface(shape = CircleShape, color = Color(0xFF214B91), modifier = Modifier.size(112.dp)) {}
                 if (photo != null) AsyncImage(model = photo, contentDescription = "Caller photo",
-                    modifier = Modifier.size(108.dp).clip(CircleShape))
-                else Box(Modifier.size(108.dp).clip(CircleShape).background(Color(0xFF173B68)),
+                    modifier = Modifier.size(98.dp).clip(CircleShape))
+                else Box(Modifier.size(98.dp).clip(CircleShape).background(Color(0xFF173B68)),
                     contentAlignment = Alignment.Center) {
-                    Text(name.take(1).uppercase(), color = Color(0xFFBDEBFF),
-                        fontSize = 44.sp, fontWeight = FontWeight.Bold)
+                    Text(name.take(1).uppercase(), color = Color(0xFFBDEBFF), fontSize = 40.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Text(name, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text(number.ifBlank { "Private number" }, color = Color(0xFFB8C4D5), fontSize = 15.sp)
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(8.dp))
+            Text(name, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(number.ifBlank { "Private number" }, color = Color(0xFFB8C4D5), fontSize = 14.sp)
+            Text("$status  ·  $duration", color = Color(0xFF8EDBFF), fontSize = 13.sp, modifier = Modifier.padding(top = 5.dp))
 
-            Surface(color = Color(0x442D5B9C), shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.VerifiedUser, null, tint = Color(0xFF62D5FF))
+            // Decorative animated waveform matching the approved visual direction.
+            // Android does not expose a universal live call-audio amplitude stream to this UI.
+            val pulse = rememberInfiniteTransition(label = "call_wave")
+            val phase by pulse.animateFloat(0f, 1f, infiniteRepeatable(tween(1300, easing = LinearEasing),
+                RepeatMode.Reverse), label = "wave_phase")
+            val bars = listOf(12, 22, 34, 18, 42, 26, 15, 38, 24, 44, 18, 31, 14, 36, 20, 12, 29, 17, 38, 14, 24)
+            Row(
+                Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 10.dp),
+                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
+            ) {
+                bars.forEachIndexed { index, h ->
+                    val factor = 0.55f + 0.45f * kotlin.math.abs(kotlin.math.sin((index * 0.7f + phase * 3.14f).toDouble())).toFloat()
+                    Box(Modifier.padding(horizontal = 2.dp).width(4.dp).height((h * factor).dp)
+                        .clip(RoundedCornerShape(5.dp)).background(if (index % 3 == 0) Color(0xFF9A8BFF) else Color(0xFF38BFFF)))
+                }
+            }
+
+            Surface(color = Color(0x442D5B9C), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Shield, null, tint = Color(0xFF62D5FF))
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Smart Caller ID", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                        Text(if (name == "Unknown caller") "No verified identity found" else "Matched with your contacts",
+                        Text("Caller safety", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text(if (name == "Unknown caller") "Identity not verified" else "Saved in your contacts",
                             color = Color(0xFFB8C4D5), fontSize = 11.sp)
                     }
-                    Text(if (name == "Unknown caller") "UNKNOWN" else "CONTACT",
-                        color = Color(0xFF8EDBFF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("NOT CHECKED", color = Color(0xFFFFD27A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("Spam status", color = Color(0xFFB8C4D5), fontSize = 9.sp)
+                    }
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            Surface(color = Color(0x33232F59), shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
+
+            Spacer(Modifier.height(8.dp))
+            Surface(color = Color(0x33232F59), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(horizontal = 13.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFF9A8BFF))
                     Spacer(Modifier.width(9.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Your presence · $presence", color = Color.White, fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold)
-                        Text("Call status: $status", color = Color(0xFFB8C4D5), fontSize = 11.sp)
+                        Text("Your presence · $presence", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Recording", color = Color(0xFFB8C4D5), fontSize = 11.sp)
                     }
+                    Text("Unavailable", color = Color(0xFFFFD27A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
             }
             Spacer(Modifier.weight(1f))
@@ -180,78 +194,64 @@ private fun InCall(call: Call) {
                         enteredDigits = ""
                         keypadOpen = true
                     }
-                    CallAction("Speaker", Icons.Default.VolumeUp,
-                        if (route == CallAudioState.ROUTE_SPEAKER) CallBlue else CallTile) {
+                    CallAction(if (route == CallAudioState.ROUTE_SPEAKER) "Speaker on" else "Speaker",
+                        Icons.Default.VolumeUp, if (route == CallAudioState.ROUTE_SPEAKER) CallBlue else CallTile) {
                         service?.setAudioRoute(if (route == CallAudioState.ROUTE_SPEAKER)
                             CallAudioState.ROUTE_WIRED_OR_EARPIECE else CallAudioState.ROUTE_SPEAKER)
                     }
-                }
-                Spacer(Modifier.height(18.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    CallAction("Add call", Icons.Default.PersonAdd, CallTile) {
-                        if (call.details.can(Call.Details.CAPABILITY_HOLD)) call.hold()
-                        runCatching { context.startActivity(Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    }
-                    CallAction("End call", Icons.Default.CallEnd, Color(0xFFE52335)) { call.disconnect() }
                     if (((audio?.supportedRouteMask ?: 0) and CallAudioState.ROUTE_BLUETOOTH) != 0) {
                         CallAction("Bluetooth", Icons.Default.Bluetooth,
                             if (route == CallAudioState.ROUTE_BLUETOOTH) CallBlue else CallTile) {
                             service?.setAudioRoute(if (route == CallAudioState.ROUTE_BLUETOOTH)
                                 CallAudioState.ROUTE_WIRED_OR_EARPIECE else CallAudioState.ROUTE_BLUETOOTH)
                         }
-                    } else Spacer(Modifier.size(76.dp))
-                }
-                if (call.details.can(Call.Details.CAPABILITY_HOLD)) {
-                    TextButton(onClick = { if (state == Call.STATE_HOLDING) call.unhold() else call.hold() }) {
-                        Text(if (state == Call.STATE_HOLDING) "Resume call" else "Hold call",
-                            color = Color(0xFFB8C4D5))
                     }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    if (call.details.can(Call.Details.CAPABILITY_HOLD)) {
+                        CallAction(if (state == Call.STATE_HOLDING) "Resume" else "Hold",
+                            Icons.Default.Pause, CallTile) { if (state == Call.STATE_HOLDING) call.unhold() else call.hold() }
+                        Spacer(Modifier.width(28.dp))
+                    }
+                    CallAction("End call", Icons.Default.CallEnd, Color(0xFFE52335)) { call.disconnect() }
                 }
             }
         } else {
-            Spacer(Modifier.height(16.dp))
-            Text("Enter numbers", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text("Digits are sent to the active call as DTMF tones", color = Color(0xFFB8C4D5), fontSize = 12.sp)
-            Spacer(Modifier.height(18.dp))
-            Surface(color = Color(0xFF101C3B), shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(enteredDigits.ifBlank { " " }, Modifier.weight(1f), color = Color.White,
-                        fontSize = 25.sp, maxLines = 1)
+            Text(name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(duration, color = Color(0xFF8EDBFF), fontSize = 13.sp)
+            Spacer(Modifier.height(10.dp))
+            Surface(color = Color(0xFF101C3B), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(enteredDigits.ifBlank { "Enter numbers" }, Modifier.weight(1f), color = Color.White, fontSize = 22.sp, maxLines = 1)
                     IconButton(onClick = { enteredDigits = enteredDigits.dropLast(1) }) {
                         Icon(Icons.Default.Backspace, "Delete last digit", tint = Color(0xFF9BCFFF))
                     }
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(8.dp))
             val keypadRows = listOf("123", "456", "789", "*0#")
             keypadRows.forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.widthIn(max = 300.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     row.forEach { digit ->
-                        Surface(
-                            onClick = {
-                                enteredDigits += digit
-                                call.playDtmfTone(digit)
-                                Handler(Looper.getMainLooper()).postDelayed({ call.stopDtmfTone() }, 150)
-                            },
-                            color = Color(0xFF172A50), shape = CircleShape,
-                            modifier = Modifier.weight(1f).aspectRatio(1f).padding(3.dp)
-                        ) {
+                        Surface(onClick = {
+                            enteredDigits += digit
+                            call.playDtmfTone(digit)
+                            Handler(Looper.getMainLooper()).postDelayed({ call.stopDtmfTone() }, 150)
+                        }, color = Color(0xFF172A50), shape = CircleShape,
+                            modifier = Modifier.weight(1f).height(52.dp)) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text(digit.toString(), color = Color.White, fontSize = 25.sp,
-                                    fontWeight = FontWeight.Medium)
+                                Text(digit.toString(), color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Medium)
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
             }
             Spacer(Modifier.weight(1f))
-            Button(onClick = { keypadOpen = false }, modifier = Modifier.fillMaxWidth().height(52.dp),
+            Button(onClick = { keypadOpen = false }, modifier = Modifier.fillMaxWidth().height(48.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF168BFF)),
-                shape = RoundedCornerShape(16.dp)) {
+                shape = RoundedCornerShape(15.dp)) {
                 Icon(Icons.Default.KeyboardHide, null)
                 Spacer(Modifier.width(8.dp))
                 Text("Hide Keypad", fontWeight = FontWeight.Bold)
