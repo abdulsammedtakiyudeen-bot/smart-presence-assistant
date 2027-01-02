@@ -39,12 +39,12 @@ import java.time.LocalDate
 import java.util.Locale
 import kotlinx.coroutines.launch
 
-private val ProfileBg = Color(0xFF071B17)
-private val ProfilePanel = Color(0xFF102B23)
-private val ProfilePanel2 = Color(0xFF15372C)
-private val ProfileMint = Color(0xFF65D6A5)
-private val ProfileCyan = Color(0xFF55CFC4)
-private val ProfileMuted = Color(0xFFA8BDB5)
+private val ProfileBg = Color(0xFF050B1C)
+private val ProfilePanel = Color(0xFF0B1733)
+private val ProfilePanel2 = Color(0xFF12264B)
+private val ProfileMint = Color(0xFF168BFF)
+private val ProfileCyan = Color(0xFF25C7FF)
+private val ProfileMuted = Color(0xFF9AAED0)
 
 @Composable
 fun ProfileScreen(
@@ -119,12 +119,10 @@ fun ProfileScreen(
                                 )
                             }
                         }
-                        Surface(shape = CircleShape, color = ProfileMint, modifier = Modifier.size(30.dp)) {
-                            Icon(Icons.Default.CheckCircle, contentDescription = "Profile", tint = ProfileBg, modifier = Modifier.padding(6.dp))
-                        }
+
                     }
                     Text(p?.displayName.orEmpty().ifBlank { "Your display name" }, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Text("Smart Presence Profile", color = ProfileMint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Phone verification pending", color = ProfileMuted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     val visibleLocation = listOfNotNull(
                         p?.city?.takeIf { p.showCity && it.isNotBlank() },
                         p?.country?.takeIf { p.showCountry && it.isNotBlank() }
@@ -174,6 +172,34 @@ fun ProfileScreen(
 }
 
 @Composable
+private fun PhoneNumberField(
+    label: String, value: String, onValueChange: (String) -> Unit,
+    selectedRegion: String, onRegionChange: (String) -> Unit,
+    countries: List<CountryInfo>, colors: TextFieldColors
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selected = countries.firstOrNull { it.region == selectedRegion } ?: countries.first { it.region == "GH" }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, color = ProfileMuted, fontSize = 12.sp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box {
+                OutlinedButton(onClick = { expanded = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
+                    Text("${selected.flag} +${selected.callingCode}", color = Color.White)
+                }
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.heightIn(max = 360.dp)) {
+                    countries.forEach { item ->
+                        DropdownMenuItem(text = { Text("${item.flag}  ${item.name}  +${item.callingCode}") }, onClick = { onRegionChange(item.region); expanded = false })
+                    }
+                }
+            }
+            OutlinedTextField(value, onValueChange, modifier = Modifier.weight(1f), singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                placeholder = { Text("Phone number") }, colors = colors)
+        }
+    }
+}
+
+@Composable
 private fun ProfileMenuRow(title: String, subtitle: String, onClick: () -> Unit) {
     Surface(onClick = onClick, color = ProfilePanel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -209,13 +235,10 @@ fun EditProfileScreen(modifier: Modifier, onBack: () -> Unit) {
     var countryQuery by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
 
-    val countries = remember {
-        Locale.getISOCountries().map { Locale("", it).getDisplayCountry(Locale.ENGLISH) }
-            .filter { it.isNotBlank() }.distinct().sorted()
-    }
-    val filteredCountries = remember(countryQuery) {
-        countries.filter { it.contains(countryQuery, ignoreCase = true) }.take(12)
-    }
+    var phone1Region by remember { mutableStateOf("GH") }
+    var phone2Region by remember { mutableStateOf("GH") }
+    val countries = remember { supportedCountries() }
+    val filteredCountries = remember(countryQuery) { countries.filter { it.name.contains(countryQuery, ignoreCase = true) } }
 
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) scope.launch {
@@ -239,6 +262,8 @@ fun EditProfileScreen(modifier: Modifier, onBack: () -> Unit) {
                 displayName = p.displayName.orEmpty()
                 phone1 = p.phoneNumber.orEmpty()
                 phone2 = p.secondPhoneNumber.orEmpty()
+                phone1Region = inferCountryRegion(p.phoneNumber.orEmpty(), p.country.orEmpty())
+                phone2Region = inferCountryRegion(p.secondPhoneNumber.orEmpty(), p.country.orEmpty())
                 gender = p.gender.orEmpty()
                 dob = p.dateOfBirth.orEmpty()
                 country = p.country.orEmpty()
@@ -321,8 +346,8 @@ fun EditProfileScreen(modifier: Modifier, onBack: () -> Unit) {
             ProfileSectionCard("Personal information") {
                 OutlinedTextField(firstName, { firstName = it }, label = { Text("First name (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, colors = textFieldColors)
                 OutlinedTextField(displayName, { displayName = it }, label = { Text("Display name *") }, modifier = Modifier.fillMaxWidth(), singleLine = true, colors = textFieldColors)
-                OutlinedTextField(phone1, { phone1 = it }, label = { Text("Phone number 1 *") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), colors = textFieldColors)
-                OutlinedTextField(phone2, { phone2 = it }, label = { Text("Phone number 2 (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), colors = textFieldColors)
+                PhoneNumberField("Phone number 1 *", phone1, { phone1 = it }, phone1Region, { phone1Region = it }, countries, textFieldColors)
+                PhoneNumberField("Phone number 2 (optional)", phone2, { phone2 = it }, phone2Region, { phone2Region = it }, countries, textFieldColors)
             }
 
             ProfileSectionCard("Additional information") {
@@ -365,7 +390,7 @@ fun EditProfileScreen(modifier: Modifier, onBack: () -> Unit) {
                     )
                     ExposedDropdownMenu(expanded = countryExpanded, onDismissRequest = { countryExpanded = false }) {
                         filteredCountries.forEach { item ->
-                            DropdownMenuItem(text = { Text(item) }, onClick = { country = item; countryQuery = item; countryExpanded = false })
+                            DropdownMenuItem(text = { Text("${item.flag}  ${item.name}  +${item.callingCode}") }, onClick = { country = item.name; countryQuery = item.name; countryExpanded = false })
                         }
                     }
                 }
@@ -395,8 +420,8 @@ fun EditProfileScreen(modifier: Modifier, onBack: () -> Unit) {
                             AuthRepository.updateMyProfile(
                                 firstName = firstName,
                                 displayName = displayName,
-                                phoneNumber = phone1,
-                                secondPhoneNumber = phone2,
+                                phoneNumber = formatInternationalNumber(phone1, phone1Region),
+                                secondPhoneNumber = formatInternationalNumber(phone2, phone2Region),
                                 gender = gender,
                                 dateOfBirth = dob,
                                 country = country,
