@@ -16,11 +16,25 @@ import kotlinx.serialization.json.put
 @Serializable
 data class UserProfile(
     val id: String,
+    @SerialName("first_name") val firstName: String? = null,
     @SerialName("display_name") val displayName: String? = null,
     @SerialName("phone_number") val phoneNumber: String? = null,
+    @SerialName("second_phone_number") val secondPhoneNumber: String? = null,
+    val gender: String? = null,
+    @SerialName("date_of_birth") val dateOfBirth: String? = null,
+    val country: String? = null,
+    val city: String? = null,
+    @SerialName("contact_email") val contactEmail: String? = null,
     val profession: String? = null,
     val bio: String? = null,
-    @SerialName("avatar_url") val avatarUrl: String? = null
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    @SerialName("discoverable_by_phone") val discoverableByPhone: Boolean = false,
+    @SerialName("show_phone_number") val showPhoneNumber: Boolean = false,
+    @SerialName("show_country") val showCountry: Boolean = false,
+    @SerialName("show_city") val showCity: Boolean = false,
+    @SerialName("show_gender") val showGender: Boolean = false,
+    @SerialName("show_date_of_birth") val showDateOfBirth: Boolean = false,
+    @SerialName("show_contact_email") val showContactEmail: Boolean = false
 )
 
 object AuthRepository {
@@ -47,36 +61,23 @@ object AuthRepository {
     suspend fun uploadMyAvatar(bytes: ByteArray): UserProfile {
         require(bytes.isNotEmpty()) { "The selected image is empty." }
         require(bytes.size <= 5 * 1024 * 1024) { "Choose a profile photo smaller than 5 MB." }
-
-        // The storage path ends in .jpg, so normalize PNG/WebP/other picked images
-        // to real JPEG bytes before uploading. This keeps the file extension and
-        // the encoded image format consistent.
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         require(bounds.outWidth > 0 && bounds.outHeight > 0) {
             "This image format could not be opened. Please choose another photo."
         }
         var sampleSize = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / sampleSize > 1280) {
-            sampleSize *= 2
-        }
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sampleSize > 1280) sampleSize *= 2
         val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
         val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
             ?: error("Could not process the selected profile photo.")
         val jpegBytes = try {
             ByteArrayOutputStream().use { output ->
-                check(bitmap.compress(Bitmap.CompressFormat.JPEG, 88, output)) {
-                    "Could not prepare the profile photo."
-                }
+                check(bitmap.compress(Bitmap.CompressFormat.JPEG, 88, output)) { "Could not prepare the profile photo." }
                 output.toByteArray()
             }
-        } finally {
-            bitmap.recycle()
-        }
-        require(jpegBytes.size <= 5 * 1024 * 1024) {
-            "The processed profile photo is too large. Please choose a smaller image."
-        }
-
+        } finally { bitmap.recycle() }
+        require(jpegBytes.size <= 5 * 1024 * 1024) { "The processed profile photo is too large." }
         val id = auth.currentUserOrNull()?.id ?: error("Please sign in first.")
         val path = "$id/avatar.jpg"
         SupabaseClient.client.storage.from("avatars").upload(path, jpegBytes) { upsert = true }
@@ -84,13 +85,28 @@ object AuthRepository {
         SupabaseClient.client.from("profiles").update({ set("avatar_url", url) }) { filter { eq("id", id) } }
         return loadMyProfile()
     }
-    suspend fun updateMyProfile(displayName: String, phoneNumber: String, profession: String, bio: String) {
+    suspend fun updateMyProfile(
+        firstName: String,
+        displayName: String,
+        phoneNumber: String,
+        secondPhoneNumber: String,
+        gender: String,
+        dateOfBirth: String,
+        country: String,
+        city: String,
+        contactEmail: String
+    ) {
         val id = auth.currentUserOrNull()?.id ?: error("Please sign in first.")
         SupabaseClient.client.from("profiles").update({
+            set("first_name", firstName.trim().ifBlank { null })
             set("display_name", displayName.trim())
-            set("phone_number", phoneNumber.trim().ifBlank { null })
-            set("profession", profession.trim().ifBlank { null })
-            set("bio", bio.trim().ifBlank { null })
+            set("phone_number", phoneNumber.trim())
+            set("second_phone_number", secondPhoneNumber.trim().ifBlank { null })
+            set("gender", gender.trim().ifBlank { null })
+            set("date_of_birth", dateOfBirth.trim().ifBlank { null })
+            set("country", country.trim().ifBlank { null })
+            set("city", city.trim().ifBlank { null })
+            set("contact_email", contactEmail.trim().ifBlank { null })
         }) { filter { eq("id", id) } }
     }
     suspend fun signOut() { auth.signOut() }
