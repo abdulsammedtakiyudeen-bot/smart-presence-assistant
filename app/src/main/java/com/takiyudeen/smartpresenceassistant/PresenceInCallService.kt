@@ -83,14 +83,89 @@ class PresenceInCallService : InCallService() {
     }
 
     private fun showScreen() {
+        val number = call.value?.details?.handle?.schemeSpecificPart.orEmpty()
+        val caller = lookupIncomingCaller(number)
+        val callerName = caller.first
+        val callerPhoto = caller.second
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel("calls", "Calls", NotificationManager.IMPORTANCE_HIGH)
-            .apply { setSound(null, null) })
-        val pi = PendingIntent.getActivity(this, 0,
-            Intent(this, CallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
-        nm.notify(71, Notification.Builder(this, "calls").setSmallIcon(android.R.drawable.sym_call_incoming)
-            .setContentTitle("Call").setCategory(Notification.CATEGORY_CALL).setOngoing(true)
-            .setContentIntent(pi).setFullScreenIntent(pi, true).build())
+        nm.createNotificationChannel(
+            NotificationChannel("calls", "Calls", NotificationManager.IMPORTANCE_HIGH)
+                .apply { setSound(null, null); lockscreenVisibility = Notification.VISIBILITY_PUBLIC }
+        )
+
+        val openCall = PendingIntent.getActivity(
+            this, 0,
+            Intent(this, CallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val pickIntent = PendingIntent.getBroadcast(
+            this, 7101,
+            Intent(this, IncomingCallNotificationActionReceiver::class.java)
+                .setAction(IncomingCallNotificationActionReceiver.ACTION_PICK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val rejectIntent = PendingIntent.getBroadcast(
+            this, 7102,
+            Intent(this, IncomingCallNotificationActionReceiver::class.java)
+                .setAction(IncomingCallNotificationActionReceiver.ACTION_REJECT),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val builder = Notification.Builder(this, "calls")
+            .setSmallIcon(android.R.drawable.sym_call_incoming)
+            .setContentTitle(callerName)
+            .setContentText(if (number.isBlank()) "Incoming call" else "$number · Incoming call")
+            .setTicker("Incoming call from $callerName")
+            .setCategory(Notification.CATEGORY_CALL)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setContentIntent(openCall)
+            .setFullScreenIntent(openCall, true)
+            .addAction(
+                Notification.Action.Builder(
+                    android.R.drawable.sym_action_call, "Pick", pickIntent
+                ).build()
+            )
+            .addAction(
+                Notification.Action.Builder(
+                    android.R.drawable.sym_call_missed, "Reject", rejectIntent
+                ).build()
+            )
+
+        if (callerPhoto != null) builder.setLargeIcon(callerPhoto)
+        nm.notify(71, builder.build())
+    }
+
+    private fun lookupIncomingCaller(number: String): Pair<String, android.graphics.Bitmap?> {
+        if (number.isBlank() ||
+            checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) return "Unknown caller" to null
+
+        return runCatching {
+            val lookupUri = android.net.Uri.withAppendedPath(
+                android.provider.ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
+                android.net.Uri.encode(number)
+            )
+            contentResolver.query(
+                lookupUri,
+                arrayOf(
+                    android.provider.ContactsContract.PhoneLookup.DISPLAY_NAME,
+                    android.provider.ContactsContract.PhoneLookup.PHOTO_URI
+                ),
+                null, null, null
+            )?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use "Unknown caller" to null
+                val name = cursor.getString(0)?.takeIf { it.isNotBlank() } ?: "Unknown caller"
+                val photoUri = cursor.getString(1)
+                val photo = photoUri?.let { uri ->
+                    contentResolver.openInputStream(android.net.Uri.parse(uri))?.use {
+                        android.graphics.BitmapFactory.decodeStream(it)
+                    }
+                }
+                name to photo
+            } ?: ("Unknown caller" to null)
+        }.getOrElse { "Unknown caller" to null }
     }
 }
 
